@@ -8,6 +8,7 @@ use App\Enums\MembershipStatus;
 use App\Enums\ModerationStatus;
 use App\Enums\VerificationStatus;
 use App\Support\Money;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -43,6 +44,7 @@ class PractitionerProfile extends Model
             'is_public' => 'boolean',
             'is_featured' => 'boolean',
             'rating_avg' => 'float',
+            'clinics' => 'array',
         ];
     }
 
@@ -177,6 +179,56 @@ class PractitionerProfile extends Model
     public function locationLabel(): string
     {
         return collect([$this->city?->name, $this->country?->name])->filter()->implode(', ');
+    }
+
+    public const MAX_CLINICS = 3;
+
+    public const WEEKDAYS = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
+
+    /**
+     * Optional hospitals/clinics where the doctor also sees patients in person,
+     * ready to display, e.g. "Mon – Fri" and "5:30 pm – 8:00 pm".
+     *
+     * @return list<array{name: string, city: string, days: string, time: string}>
+     */
+    public function clinicList(): array
+    {
+        return collect($this->clinics ?? [])->map(fn (array $c) => [
+            'name' => (string) ($c['name'] ?? ''),
+            'city' => (string) ($c['city'] ?? ''),
+            'days' => self::daysLabel($c['days'] ?? []),
+            'time' => self::timeLabel($c['from'] ?? null, $c['to'] ?? null),
+        ])->filter(fn ($c) => $c['name'] !== '')->values()->all();
+    }
+
+    /** [1,2,3,4,5] → "Mon – Fri"; [1,3,5] → "Mon, Wed, Fri"; all seven → "Every day". */
+    public static function daysLabel(array $days): string
+    {
+        $days = collect($days)->map(fn ($d) => (int) $d)->filter(fn ($d) => isset(self::WEEKDAYS[$d]))->unique()->sort()->values()->all();
+        if (count($days) === 7) {
+            return 'Every day';
+        }
+
+        $runs = [];
+        foreach ($days as $d) {
+            $last = array_key_last($runs);
+            if ($last !== null && end($runs[$last]) === $d - 1) {
+                $runs[$last][] = $d;
+            } else {
+                $runs[] = [$d];
+            }
+        }
+
+        return collect($runs)->flatMap(fn ($run) => count($run) >= 3
+            ? [self::WEEKDAYS[$run[0]].' – '.self::WEEKDAYS[end($run)]]
+            : array_map(fn ($d) => self::WEEKDAYS[$d], $run))->implode(', ');
+    }
+
+    public static function timeLabel(?string $from, ?string $to): string
+    {
+        $fmt = fn (?string $t) => $t ? Carbon::createFromFormat('H:i', $t)->format('g:i a') : null;
+
+        return collect([$fmt($from), $fmt($to)])->filter()->implode(' – ');
     }
 
     public function plan(): ?Plan

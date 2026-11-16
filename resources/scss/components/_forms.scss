@@ -108,3 +108,21 @@
     font-weight: 600;
     &::placeholder { color: rgba(0, 0, 0, .18); letter-spacing: .45em; }
 }
+
+// In-clinic practice rows and weekday picker
+.clinic-row {
+    padding: 1rem; border: 1px solid $line; border-radius: $radius; background: #fff;
+    & + .clinic-row { margin-top: .75rem; }
+}
+.day-pick {
+    display: flex; flex-wrap: wrap; gap: .4rem;
+    input { position: absolute; opacity: 0; pointer-events: none; }
+    label {
+        min-width: 3.1rem; text-align: center; padding: .4rem .6rem; border: 1px solid $line; border-radius: 999px;
+        font-size: .85rem; font-weight: 600; color: $ink-soft; cursor: pointer; user-select: none; background: #fff;
+        transition: background .15s ease, color .15s ease, border-color .15s ease;
+        &:hover { border-color: $line-strong; }
+    }
+    input:checked + label { background: $forest; border-color: $forest; color: #fff; }
+    input:focus-visible + label { outline: 2px solid $forest; outline-offset: 2px; }
+}

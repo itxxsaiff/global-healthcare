@@ -4,6 +4,7 @@ use App\Http\Controllers\Practitioner\AnswerController;
 use App\Http\Controllers\Practitioner\ArticleController;
 use App\Http\Controllers\Practitioner\AvailabilityController;
 use App\Http\Controllers\Practitioner\BookingController;
+use App\Http\Controllers\Practitioner\ClinicController;
 use App\Http\Controllers\Practitioner\DashboardController;
 use App\Http\Controllers\Practitioner\EarningsController;
 use App\Http\Controllers\Practitioner\IntroVideoController;
@@ -24,6 +25,7 @@ Route::controller(OnboardingController::class)->prefix('profile')->name('onboard
     Route::post('/submit', 'submit')->name('submit');
 });
 
+Route::put('/profile/clinics', [ClinicController::class, 'update'])->name('clinics.update');
 Route::post('/profile/video', [IntroVideoController::class, 'update'])->middleware('throttle:uploads')->name('video.update');
 Route::delete('/profile/video', [IntroVideoController::class, 'destroy'])->name('video.destroy');
 

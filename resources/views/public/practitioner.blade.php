@@ -90,6 +90,28 @@
                 </div>
             </section>
 
+            @if ($clinics = $profile->clinicList())
+                <section class="mb-5" id="in-clinic">
+                    <h2 class="h4 mb-1">In-clinic</h2>
+                    <p class="text-muted small mb-3">{{ $profile->user->firstName() }} also sees patients in person at {{ count($clinics) === 1 ? 'this location' : 'these locations' }}. For in-clinic visits, contact the hospital or clinic directly; bookings here are online consultations.</p>
+                    <div class="row g-3">
+                        @foreach ($clinics as $c)
+                            <div class="col-md-6">
+                                <div class="card-soft p-3 h-100 d-flex gap-3">
+                                    <span class="icon-tile sm tone-sky flex-shrink-0"><i class="ri-hospital-line fs-5"></i></span>
+                                    <div style="min-width:0">
+                                        <div class="fw-semibold text-ink">{{ $c['name'] }}</div>
+                                        <div class="small text-muted mb-2">{{ $c['city'] }}</div>
+                                        <div class="small"><i class="ri-calendar-line text-forest"></i> {{ $c['days'] }}</div>
+                                        <div class="small"><i class="ri-time-line text-forest"></i> {{ $c['time'] }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+
             <section class="mb-5" id="reviews">
                 <div class="d-flex justify-content-between align-items-end mb-3">
                     <h2 class="h4 mb-0">Patient reviews</h2>

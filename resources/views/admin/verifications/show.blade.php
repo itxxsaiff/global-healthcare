@@ -58,6 +58,13 @@
                 <dt class="col-sm-4 text-muted">Links</dt><dd class="col-sm-8">
                     @if ($profile->linkedin_url)<a href="{{ $profile->linkedin_url }}" target="_blank" rel="noopener nofollow">LinkedIn</a>@endif
                 </dd>
+                <dt class="col-sm-4 text-muted">In-clinic</dt><dd class="col-sm-8">
+                    @forelse ($profile->clinicList() as $c)
+                        <div>{{ $c['name'] }}, {{ $c['city'] }} <span class="text-muted">· {{ $c['days'] }} · {{ $c['time'] }}</span></div>
+                    @empty
+                        —
+                    @endforelse
+                </dd>
                 <dt class="col-sm-4 text-muted">Intro video</dt><dd class="col-sm-8">
                     @if ($video = $profile->introVideo())
                         <a href="{{ $video['src'] }}" target="_blank" rel="noopener nofollow"><i class="ri-play-circle-line"></i> {{ $video['type'] === 'file' ? 'Uploaded video'.($video['length'] ? ' ('.$video['length'].')' : '') : ($video['type'] === 'youtube' ? 'YouTube' : 'Vimeo').' link' }}</a>

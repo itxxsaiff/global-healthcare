@@ -152,6 +152,8 @@
     </div>
     <div class="d-flex justify-content-end mt-4"><button class="btn btn-primary">Save and continue <x-icon name="arrow-right" /></button></div>
 </form>
+
+@include('practitioner.partials.clinics')
 @break
 
 {{-- ───────── Step 2: focus ───────── --}}
