@@ -53,7 +53,6 @@ class ComplianceTest extends TestCase
     public function test_unconfirmed_timelines_are_flagged_not_invented(): void
     {
         $this->get(route('pages.show', 'complaints'))->assertSee('[to be confirmed]');
-        $this->actingAs(User::factory()->admin()->create())->get(route('admin.dashboard'))->assertSee('Policy timelines to confirm');
 
         Setting::put('complaint_response_days', 2);
         Setting::put('complaint_resolution_days', 7);
@@ -61,7 +60,6 @@ class ComplianceTest extends TestCase
 
         $this->get(route('pages.show', 'complaints'))->assertSee('within 2 working days')->assertSee('within 7 working days')->assertDontSee('[to be confirmed]');
         $this->get(route('pages.show', 'refund-policy'))->assertSee('within 10 working days')->assertSee('24 hours');
-        $this->actingAs(User::factory()->admin()->create())->get(route('admin.dashboard'))->assertDontSee('Policy timelines to confirm');
     }
 
     public function test_admin_can_update_business_details(): void

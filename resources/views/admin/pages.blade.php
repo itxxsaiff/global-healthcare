@@ -8,8 +8,6 @@
         <p class="text-muted mb-0">Edit the text like a normal document: headings, bold, italic, lists and links. Changes go live as soon as you save.</p>
     </div>
 </div>
-<div class="alert alert-warning small d-flex gap-2 align-items-start"><i class="ri-error-warning-line fs-5"></i><span>Please have these pages reviewed by a lawyer before relying on them.</span></div>
-@include('admin.partials.unconfirmed-policies')
 <details class="card-soft p-3 mb-4 small">
     <summary class="fw-semibold">Placeholders you can type in the text</summary>
     <p class="text-muted mt-2 mb-2">These are filled in automatically from <a href="{{ route('admin.settings.edit') }}">Settings</a>, so the business name, address, phone and timelines are always the same on every page.</p>

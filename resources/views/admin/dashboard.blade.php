@@ -10,8 +10,6 @@
     @endif
 </x-dash-hero>
 
-@include('admin.partials.unconfirmed-policies')
-
 <div class="row g-3 mb-4">
     <div class="col-6 col-xxl-3"><x-stat icon="stethoscope" tone="teal" label="Live practitioners" :value="$stats['public']" :note="$stats['pending'].' awaiting verification'" /></div>
     <div class="col-6 col-xxl-3"><x-stat icon="users" tone="sky" label="Patients" :value="number_format($stats['patients'])" note="registered accounts" /></div>
