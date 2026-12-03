@@ -51,6 +51,10 @@
     h6 { color: #fff; font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 1.1rem; font-family: $font-sans; }
     .brand { color: #fff; small { color: rgba(#fff, .55); } }
     .footer-note { border-top: 1px solid rgba(#fff, .1); font-size: .875rem; }
+    .footer-contact {
+        li { display: flex; gap: .5rem; align-items: flex-start; max-width: 22rem; }
+        i { margin-top: .1rem; opacity: .8; }
+    }
     .emergency-note { background: rgba(#fff, .05); border: 1px solid rgba(#fff, .12); color: rgba(#fff, .85); border-radius: $radius;
         .icon { color: $honey; }
     }

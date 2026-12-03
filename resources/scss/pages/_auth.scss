@@ -18,7 +18,7 @@
         -webkit-mask-image: radial-gradient(circle, #000 30%, transparent 68%); mask-image: radial-gradient(circle, #000 30%, transparent 68%);
     }
     .eyebrow { color: $mint; }
-    blockquote { font-family: $font-display; font-size: clamp(1.3rem, 2vw, 1.75rem); line-height: 1.35; color: #fff; font-weight: 650; letter-spacing: -0.015em; }
+    blockquote, .auth-side-lead { font-family: $font-display; font-size: clamp(1.3rem, 2vw, 1.75rem); line-height: 1.35; color: #fff; font-weight: 650; letter-spacing: -0.015em; }
     .auth-photo { position: absolute; right: 2.5rem; top: 2.5rem; width: 180px; height: 220px; border-radius: 110px 110px 24px 24px; overflow: hidden; z-index: -1; opacity: .95;
         background: linear-gradient(180deg, #E8F4F1, #CFE6E0);
         box-shadow: 0 0 0 8px rgba(#fff, .05);

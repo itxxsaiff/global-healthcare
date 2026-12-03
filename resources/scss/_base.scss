@@ -131,3 +131,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid $forest; outline-offs
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+// Policy pages: who operates the site, and values still waiting for confirmation
+.business-card {
+    padding: 1.25rem 1.5rem; border: 1px solid $line; border-radius: $radius; background: #fff;
+    a { color: $forest; text-decoration: none; }
+}
+.prose .tbc { background: #FFF4D6; color: #7A5600; padding: 0 .3em; border-radius: .3em; font-weight: 600; white-space: nowrap; }
+.contact-tile { text-decoration: none; transition: border-color .15s ease, transform .15s ease; &:hover { border-color: $line-strong; transform: translateY(-1px); } }

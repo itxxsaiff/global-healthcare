@@ -49,6 +49,7 @@ Route::get('/blog', [ArticleController::class, 'index'])->name('articles.index')
 Route::get('/blog/{article:slug}', [ArticleController::class, 'show'])->name('articles.show');
 
 Route::get('/for-practitioners', [PageController::class, 'forPractitioners'])->name('for-practitioners');
+Route::get('/contact', [PageController::class, 'contact'])->name('contact');
 Route::get('/legal/{page:slug}', [PageController::class, 'show'])->name('pages.show');
 
 Route::middleware('guest')->group(function () {

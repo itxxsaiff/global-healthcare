@@ -48,6 +48,22 @@ return [
 
     // Contact
     'platform_whatsapp' => env('PLATFORM_WHATSAPP', '+923000000000'),
+
+    // Legal business details (Safepay / SBP website requirements). Shown in the footer,
+    // Contact page and policies; admin can correct them in Settings.
+    'business_name' => 'AlBariCare',
+    'business_owner' => 'Ammara Idrees',
+    'business_structure' => 'Sole Proprietorship',
+    'business_address' => 'Liaqat Rd, Ghulam Ali Street, Street No. 4, Lalazar Cly, Wah Cantt, Punjab, Pakistan',
+    'support_phone' => env('SUPPORT_PHONE'),     // empty = use the platform WhatsApp number
+    'jurisdiction_city' => null,                 // e.g. "Rawalpindi"; empty = "the competent courts of Pakistan"
+
+    // Policy timelines. Left empty on purpose until the business confirms them; the
+    // public pages show "to be confirmed" until they are set in admin Settings.
+    'complaint_response_days' => null,           // acknowledge a complaint within N working days
+    'complaint_resolution_days' => null,         // resolve or give an answer within N working days
+    'refund_processing_days' => null,            // approved refunds sent within N working days
+    'no_show_report_hours' => 48,                // already stated in the original refund policy
     'support_email' => env('SUPPORT_EMAIL', 'support@allbari.com'),
     'admin_alert_email' => env('ADMIN_ALERT_EMAIL', 'admin@allbari.com'),
 

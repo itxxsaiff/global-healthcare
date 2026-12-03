@@ -4,6 +4,11 @@
             <div class="col-lg-4">
                 <x-logo />
                 <p class="mt-3 mb-4" style="max-width: 22rem">Verified doctors, psychologists and therapists you can talk to from home, in the language you're most comfortable with.</p>
+                <ul class="list-unstyled footer-contact d-grid gap-2 small mb-4">
+                    <li><i class="ri-map-pin-line"></i><span>{{ \App\Support\Business::address() }}</span></li>
+                    <li><i class="ri-mail-line"></i><a href="mailto:{{ \App\Support\Business::email() }}">{{ \App\Support\Business::email() }}</a></li>
+                    <li><i class="ri-phone-line"></i><a href="{{ \App\Support\Business::telLink(\App\Support\Business::phone()) }}">{{ \App\Support\Business::phone() }}</a></li>
+                </ul>
                 <div class="emergency-note p-3 d-flex gap-2 small">
                     <x-icon name="alert" class="mt-1" />
                     <div><strong>Not for emergencies.</strong> If you or someone near you is in danger, call your local emergency number or go to the nearest hospital.</div>
@@ -36,19 +41,21 @@
                 </ul>
             </div>
             <div class="col-6 col-md-3 col-lg-2">
-                <h6>Company</h6>
+                <h6>Help & policies</h6>
                 <ul class="list-unstyled d-grid gap-2">
+                    <li><a href="{{ route('contact') }}">Contact us</a></li>
                     <li><a href="{{ route('pages.show', 'terms') }}">Terms & Conditions</a></li>
                     <li><a href="{{ route('pages.show', 'privacy') }}">Privacy Policy</a></li>
                     <li><a href="{{ route('pages.show', 'refund-policy') }}">Refunds & Cancellations</a></li>
-                    <li><a href="mailto:{{ \App\Models\Setting::get('support_email') }}">Contact support</a></li>
+                    <li><a href="{{ route('pages.show', 'complaints') }}">Complaints</a></li>
+                    <li><a href="{{ route('pages.show', 'service-delivery') }}">Service delivery</a></li>
                 </ul>
             </div>
         </div>
     </div>
     <div class="footer-note py-3">
         <div class="container d-flex flex-column flex-md-row justify-content-between gap-2">
-            <span>© {{ date('Y') }} {{ config('app.name') }}. All rights reserved.</span>
+            <span>© {{ date('Y') }} {{ config('app.name') }} is operated by {{ \App\Support\Business::name() }}, Pakistan. All rights reserved.</span>
             <span>Pakistan · UAE · Saudi Arabia · UK · USA · Canada · Qatar · Oman · Kuwait</span>
         </div>
     </div>

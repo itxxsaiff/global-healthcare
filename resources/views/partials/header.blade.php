@@ -24,6 +24,7 @@
                     <li class="nav-item"><a class="nav-link {{ request()->routeIs('questions.*') ? 'active' : '' }}" href="{{ route('questions.index') }}">Ask a doctor</a></li>
                     <li class="nav-item"><a class="nav-link {{ request()->routeIs('articles.*') ? 'active' : '' }}" href="{{ route('articles.index') }}">Health articles</a></li>
                     <li class="nav-item"><a class="nav-link {{ request()->routeIs('for-practitioners') ? 'active' : '' }}" href="{{ route('for-practitioners') }}">For practitioners</a></li>
+                    <li class="nav-item"><a class="nav-link {{ request()->routeIs('contact') ? 'active' : '' }}" href="{{ route('contact') }}">Contact</a></li>
                 </ul>
             </div>
 
@@ -53,6 +54,7 @@
             <a class="nav-link" href="{{ route('questions.index') }}"><x-icon name="message-circle" /> Ask a doctor</a>
             <a class="nav-link" href="{{ route('articles.index') }}"><x-icon name="book-open" /> Health articles</a>
             <a class="nav-link" href="{{ route('for-practitioners') }}"><x-icon name="stethoscope" /> For practitioners</a>
+            <a class="nav-link" href="{{ route('contact') }}"><i class="ri-customer-service-2-line"></i> Contact us</a>
         </nav>
         <div class="mt-auto d-grid gap-2 pt-4">
             @auth

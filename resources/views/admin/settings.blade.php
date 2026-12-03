@@ -3,7 +3,8 @@
 @section('crumb', 'Settings')
 @section('content')
 <h1 class="dash-title">Settings</h1>
-<p class="text-muted mb-4">Business rules. Defaults are documented in <code>docs/DECISIONS.md</code>.</p>
+<p class="text-muted mb-4">Business details and rules. They are used across the site, including the footer, Contact page and policies.</p>
+@include('admin.partials.unconfirmed-policies')
 <form method="POST" action="{{ route('admin.settings.update') }}" class="card-soft p-4" style="max-width: 760px">
     @csrf @method('PUT')
     @foreach ($fields as $key => [$label, $help])

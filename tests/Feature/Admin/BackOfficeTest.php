@@ -147,7 +147,9 @@ class BackOfficeTest extends TestCase
             'platform_whatsapp' => '+923001112222', 'support_email' => 'help@example.com', 'request_response_hours' => 12, 'payment_window_hours' => 6,
             'min_notice_hours' => 2, 'booking_horizon_days' => 21, 'max_open_requests_per_patient' => 2, 'free_cancellation_hours' => 12,
             'membership_grace_days' => 5, 'document_max_kb' => 5120,
-        ])->assertRedirect();
+            'business_name' => 'AlBariCare', 'business_owner' => 'Ammara Idrees', 'business_structure' => 'Sole Proprietorship',
+            'business_address' => 'Wah Cantt, Pakistan', 'no_show_report_hours' => 48,
+        ])->assertRedirect()->assertSessionHasNoErrors();
 
         $this->assertSame(12, Setting::get('request_response_hours'));
         $this->assertSame('+923001112222', Setting::get('platform_whatsapp'));

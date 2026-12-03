@@ -30,9 +30,11 @@ Every value below is **configurable** (`config/platform.php`, the admin Settings
 | 23 | Sub-specialties & symptom list | examples only | A starting list of 67 sub-specialties and 34 symptoms, editable by admin | Admin → Specialties & symptoms |
 | 24 | Brand name | Allbari, domain allbari.com (2026-11-11) | Was working name "Global Healthcare" | `.env` → `APP_NAME` |
 | 25 | Admin login | "Admin login" | Same login page; admin accounts are created only by command, and 2FA is required in production | `php artisan app:create-admin` |
+| 26 | Safepay website checklist | Safepay review (2026-12-03) | Legal business name, owner, structure, address and support phone are admin settings shown in the footer, Contact page and policies. Policy text lives in `resources/legal/` with placeholders like `{business_name}`. Complaint and refund timelines show "[to be confirmed]" until the business sets them | Admin → Settings; `php artisan app:demo-data` |
 
 Still needs the client (can't be decided by us):
 
 - Merchant accounts for the Pakistani gateway(s) and a Stripe-eligible entity (Stripe doesn't onboard Pakistan-registered businesses).
-- Legal review of the Terms, Privacy Policy and Refund Policy drafts, and the cross-border telemedicine licensing position.
+- Legal review of the Terms, Privacy, Refund & Cancellation, Complaints and Service Delivery pages, and the cross-border telemedicine licensing position.
+- Complaint acknowledgement / resolution times and refund processing time (Admin → Settings).
 - Final brand name, logo and domain; hosting with cron + queue worker support.

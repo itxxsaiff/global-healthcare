@@ -15,6 +15,18 @@ class SettingsController extends Controller
 {
     /** key => [label, help, rules] */
     public const FIELDS = [
+        // Business details (shown in the footer, Contact page and legal pages)
+        'business_name' => ['Legal business name', 'As registered, e.g. on the Safepay application.', ['required', 'string', 'max:120']],
+        'business_owner' => ['Business owner', 'Named in the Terms & Conditions.', ['required', 'string', 'max:120']],
+        'business_structure' => ['Business structure', 'e.g. Sole Proprietorship. Match the registration documents.', ['required', 'string', 'max:80']],
+        'business_address' => ['Registered business address', 'Shown in the footer, Contact page and Terms.', ['required', 'string', 'max:255']],
+        'support_phone' => ['Customer support phone', 'Shown on the Contact page and footer. Leave empty to use the WhatsApp number.', ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9\s()-]{7,30}$/']],
+        'jurisdiction_city' => ['Courts city (governing law)', 'Optional, e.g. Rawalpindi. Empty = "the competent courts of Pakistan".', ['nullable', 'string', 'max:60']],
+        // Policy timelines (empty = "to be confirmed" on the public pages)
+        'complaint_response_days' => ['Complaint acknowledgement (working days)', 'Complaints Policy: we reply within this many working days.', ['nullable', 'integer', 'min:1', 'max:30']],
+        'complaint_resolution_days' => ['Complaint resolution (working days)', 'Complaints Policy: we resolve or give a final answer within this.', ['nullable', 'integer', 'min:1', 'max:60']],
+        'refund_processing_days' => ['Refund processing (working days)', 'Refund Policy: approved refunds are sent within this.', ['nullable', 'integer', 'min:1', 'max:60']],
+        'no_show_report_hours' => ['Report a no-show within (hours)', 'Refund Policy: how long patients have to report a practitioner no-show.', ['required', 'integer', 'min:1', 'max:720']],
         'platform_whatsapp' => ['Platform WhatsApp number', 'Used for the site-wide enquiry button and Plan 1 profiles.', ['required', 'string', 'max:30']],
         'support_email' => ['Support email', 'Shown in the footer and used as reply-to.', ['required', 'email']],
         'request_response_hours' => ['Hours to accept a request', 'Requests expire after this.', ['required', 'integer', 'min:1', 'max:72']],
@@ -36,7 +48,11 @@ class SettingsController extends Controller
     {
         $data = $request->validate(collect(self::FIELDS)->map(fn ($f) => $f[2])->all());
         foreach ($data as $key => $value) {
-            Setting::put($key, is_numeric($value) && ! str_starts_with((string) $value, '+') ? (int) $value : $value);
+            Setting::put($key, match (true) {
+                $value === null || $value === '' => null,
+                is_numeric($value) && ! preg_match('/^(\+|0\d)/', (string) $value) => (int) $value, // keep phone numbers as text
+                default => $value,
+            });
         }
         AuditLog::record('settings.updated', null, $data);
 
@@ -64,7 +80,7 @@ class SettingsController extends Controller
     public function audit(Request $request): View
     {
         return view('admin.audit', [
-            'logs' => \App\Models\AuditLog::query()->with('actor:id,name')
+            'logs' => AuditLog::query()->with('actor:id,name')
                 ->when($request->query('action'), fn ($q, $a) => $q->where('action', 'like', $a.'%'))
                 ->latest('id')->paginate(50)->withQueryString(),
         ]);

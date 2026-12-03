@@ -19,14 +19,15 @@
     <aside class="auth-side">
         <div class="auth-photo" aria-hidden="true"><img src="/images/hero-doctor.webp" alt="" width="720" height="860"></div>
         <div>
-            <span class="eyebrow">@yield('side_eyebrow', 'Why people choose us')</span>
+            <span class="eyebrow">@yield('side_eyebrow', 'How it works')</span>
         </div>
         <div>
             @hasSection('side')
                 @yield('side')
             @else
-                <blockquote class="mb-4" style="max-width: 30rem">"I'd put off seeing someone for months. Being able to choose a female doctor who speaks Urdu, from my own sofa, made all the difference."</blockquote>
-                <p class="mb-0">A patient from Lahore, after a dermatology consultation</p>
+                {{-- No testimonials here until there are real ones (Safepay: no dummy testimonials). --}}
+                <p class="auth-side-lead mb-3" style="max-width: 30rem">Choose a licence-checked doctor, pick a time in your own time zone and talk from home, in the language you're most comfortable with.</p>
+                <p class="mb-0" style="max-width: 30rem">You see the fee before you book, and you only pay once the doctor has accepted your request.</p>
             @endif
         </div>
         <div class="row g-3">
