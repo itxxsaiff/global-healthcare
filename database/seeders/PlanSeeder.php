@@ -12,10 +12,10 @@ class PlanSeeder extends Seeder
         $plans = [
             // Pakistan (PKR) — client document
             ['pk_free', 'Starter', 'Free listing. We only earn when you do.', 'pk', 'PKR', 0, 'none', 2000, false, false],
-            ['pk_pro_1m', 'Pro Monthly', 'Zero commission, direct patient dealing.', 'pk', 'PKR', 500000, 'month', 0, true, true],
-            // 6-month and yearly prices are not fixed in the client document; editable by admin.
-            ['pk_pro_6m', 'Pro 6 Months', 'Save 10% on six months.', 'pk', 'PKR', 2700000, 'six_months', 0, true, true],
-            ['pk_pro_12m', 'Pro Yearly', 'Best value. Save over 15%.', 'pk', 'PKR', 5000000, 'year', 0, true, true],
+            ['pk_pro_1m', 'Pro Monthly', 'Zero commission, direct patient dealing.', 'pk', 'PKR', 250000, 'month', 0, true, true],
+            // Prices updated by the client on 2026-12-07; editable by admin.
+            ['pk_pro_6m', 'Pro 6 Months', 'Six months of Pro in one payment.', 'pk', 'PKR', 500000, 'six_months', 0, true, true],
+            ['pk_pro_12m', 'Pro Yearly', 'Best value: a full year of Pro.', 'pk', 'PKR', 800000, 'year', 0, true, true],
 
             // International (USD) — client document
             ['intl_1m', 'Directory Monthly', 'Zero commission, direct client dealing.', 'intl', 'USD', 3000, 'month', 0, true, true],

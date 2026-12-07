@@ -181,7 +181,7 @@ class VerificationAndMembershipTest extends TestCase
         $this->assertFalse($profile->fresh()->is_public);
 
         $payment = $membership->payments()->first();
-        $this->assertSame(500000, $payment->amount_minor);
+        $this->assertSame(250000, $payment->amount_minor);
         app(PaymentService::class)->handle(new GatewayEvent('fake', 'm1', GatewayEvent::SUCCEEDED, paymentUuid: $payment->uuid));
 
         $membership->refresh();

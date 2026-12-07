@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('header_overlay', '1')
-@section('description', 'Talk to a verified doctor, psychologist, dietitian or therapist online. Search by specialty or symptom, choose a male or female practitioner, and pick your language.')
+@section('description', 'Talk to a verified doctor, psychologist, dietitian or therapist online. Search by specialty or symptom, filter by gender, and pick your language.')
 @php
     $tones = ['teal', 'coral', 'sky', 'amber', 'rose', 'leaf', 'cyan'];
 @endphp
@@ -18,7 +18,11 @@
                     <a href="{{ route('register.practitioner') }}" class="btn btn-ghost-light btn-lg">Join as practitioner</a>
                 </div>
                 <div class="hero-stats" data-reveal="up" data-reveal-delay="360">
-                    <div><x-icon name="users" /><span><strong data-count="{{ $doctorCount }}" data-suffix="+">{{ $doctorCount }}+</strong><small>Verified practitioners</small></span></div>
+                    @if ($doctorCount > 0)
+                        <div><x-icon name="users" /><span><strong data-count="{{ $doctorCount }}">{{ $doctorCount }}</strong><small>Verified {{ \Illuminate\Support\Str::plural('practitioner', $doctorCount) }}</small></span></div>
+                    @else
+                        <div><x-icon name="stethoscope" /><span><strong data-count="{{ $specialties->count() }}">{{ $specialties->count() }}</strong><small>Specialties</small></span></div>
+                    @endif
                     <div><x-icon name="globe" /><span><strong data-count="{{ $countryCount }}">{{ $countryCount }}</strong><small>Countries served</small></span></div>
                     <div><x-icon name="shield-check" /><span><strong data-count="100" data-suffix="%">100%</strong><small>Licence-checked</small></span></div>
                 </div>
@@ -158,9 +162,9 @@
                     <h2 class="mb-2" style="max-width: 15rem">Practitioner subscription plans</h2>
                     <p class="mb-4" style="max-width: 22rem">Get verified once, set your own fees and hours, and reach patients across Pakistan, the Gulf, the UK and North America.</p>
                     <div class="mt-auto">
-                        <div class="plan-line"><span>Pakistan · Starter</span><strong>Free + 20% per booking</strong></div>
-                        <div class="plan-line"><span>Pakistan · Pro</span><strong>Rs 5,000 / month</strong></div>
-                        <div class="plan-line mb-3"><span>International</span><strong>from $30 / month</strong></div>
+                        @if ($planLines['starter'])<div class="plan-line"><span>Pakistan · {{ $planLines['starter']->name }}</span><strong>Free + {{ $planLines['starter']->commissionPercent() }}% per booking</strong></div>@endif
+                        @if ($planLines['pkPro'])<div class="plan-line"><span>Pakistan · Pro</span><strong>{{ $planLines['pkPro']->priceLabel() }} / month</strong></div>@endif
+                        @if ($planLines['intlFrom'])<div class="plan-line mb-3"><span>International</span><strong>from {{ $planLines['intlFrom']->priceLabel() }} / month</strong></div>@endif
                         <a href="{{ route('for-practitioners') }}#plans" class="btn btn-cream">View plans <x-icon name="arrow-right" class="icon-arrow" /></a>
                     </div>
                 </div>
@@ -193,7 +197,7 @@
                     </div>
                     <div class="how-trust">
                         <div><x-icon name="shield-check" /> ID, degree & licence verified</div>
-                        <div><x-icon name="users" /> Choose a male or female practitioner</div>
+                        <div><x-icon name="users" /> Choose your practitioner's gender</div>
                         <div><x-icon name="clock" /> Times shown in your time zone</div>
                         <div><x-icon name="lock" /> Private & confidential</div>
                     </div>
