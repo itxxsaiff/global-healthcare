@@ -29,6 +29,8 @@ Route::controller(VerificationController::class)->prefix('verifications')->name(
     Route::post('/{profile}/suspend', 'suspend')->name('suspend');
     Route::post('/{profile}/reinstate', 'reinstate')->name('reinstate');
     Route::delete('/{profile}/video', 'removeVideo')->name('video.destroy');
+    Route::post('/{profile}/email-code', 'resendEmailCode')->middleware('throttle:10,1')->name('email.resend');
+    Route::post('/{profile}/email-verified', 'markEmailVerified')->name('email.verify');
 });
 
 Route::get('/practitioners', [PractitionerController::class, 'index'])->name('practitioners.index');

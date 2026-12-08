@@ -14,6 +14,24 @@
     <x-status :status="$status" />
 </div>
 
+@unless ($profile->user->hasVerifiedEmail())
+    <div class="alert alert-warning d-flex flex-wrap gap-3 align-items-start mb-4">
+        <i class="ri-mail-close-line fs-4"></i>
+        <div class="flex-grow-1" style="min-width: 16rem">
+            <strong>Email not verified yet.</strong> {{ $profile->user->firstName() }} can't open the profile pages (details, photo, documents) until they enter the 6-digit code we emailed to {{ $profile->user->email }}. That is why everything below is empty.
+            @if ($sent = \App\Models\EmailVerificationCode::where('user_id', $profile->user_id)->value('sent_at'))
+                <div class="small mt-1">Last code sent {{ \Illuminate\Support\Carbon::parse($sent)->diffForHumans() }}.</div>
+            @else
+                <div class="small mt-1">No code has been sent successfully yet. The site's email may not be set up.</div>
+            @endif
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <form method="POST" action="{{ route('admin.verifications.email.resend', $profile) }}">@csrf<button class="btn btn-paper btn-sm"><i class="ri-mail-send-line"></i> Resend code</button></form>
+            <form method="POST" action="{{ route('admin.verifications.email.verify', $profile) }}" onsubmit="return confirm('Only do this if you have confirmed this email address belongs to the doctor. Continue?')">@csrf<button class="btn btn-primary btn-sm"><i class="ri-checkbox-circle-line"></i> Mark email as verified</button></form>
+        </div>
+    </div>
+@endunless
+
 <div class="row g-4">
     <div class="col-xl-8">
         <div class="card-soft p-4 mb-4">

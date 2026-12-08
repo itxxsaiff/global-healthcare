@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\PractitionerProfile;
+use App\Services\Auth\EmailCodeService;
 use App\Services\Media\VideoService;
 use App\Services\Verification\ProfileChecklist;
 use App\Services\Verification\VerificationService;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -22,7 +24,7 @@ class VerificationController extends Controller
 
         $profiles = PractitionerProfile::query()
             ->where('verification_status', $tab)
-            ->with(['user:id,name,email,created_at', 'primarySpecialty:id,name', 'country:id,name', 'documents:id,practitioner_profile_id,type'])
+            ->with(['user:id,name,email,email_verified_at,created_at', 'primarySpecialty:id,name', 'country:id,name', 'documents:id,practitioner_profile_id,type'])
             ->orderBy($tab === 'pending' ? 'submitted_at' : 'updated_at', $tab === 'pending' ? 'asc' : 'desc')
             ->paginate(20)->withQueryString();
 
@@ -44,6 +46,34 @@ class VerificationController extends Controller
             'checklist' => $checklist->for($profile),
             'history' => $history,
         ]);
+    }
+
+    /** The doctor never received (or never entered) the 6-digit email code. */
+    public function resendEmailCode(PractitionerProfile $profile, EmailCodeService $codes): RedirectResponse
+    {
+        $user = $profile->user;
+        if ($user->hasVerifiedEmail()) {
+            return back()->with('info', 'This email address is already verified.');
+        }
+        if (($wait = $codes->secondsUntilResend($user)) > 0) {
+            return back()->with('warning', "A code was sent less than a minute ago. Try again in {$wait} seconds.");
+        }
+
+        return $codes->send($user)
+            ? back()->with('success', "A new 6-digit code has been emailed to {$user->email}.")
+            : back()->with('error', 'The email could not be sent. Check the mail (SMTP) settings in .env, or mark the email as verified if you have confirmed it another way.');
+    }
+
+    /** Admin has confirmed the address another way (e.g. phone or WhatsApp). */
+    public function markEmailVerified(Request $request, PractitionerProfile $profile): RedirectResponse
+    {
+        $user = $profile->user;
+        if ($user->markEmailAsVerified()) {
+            event(new Verified($user));
+            AuditLog::record('user.email_verified_by_admin', $profile, ['email' => $user->email]);
+        }
+
+        return back()->with('success', "{$user->email} is marked as verified. {$user->firstName()} can now log in and complete the profile.");
     }
 
     public function approve(Request $request, PractitionerProfile $profile): RedirectResponse

@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\Country;
 use App\Models\EmailVerificationCode;
+use App\Models\PractitionerProfile;
 use App\Models\User;
 use App\Notifications\EmailVerificationCode as CodeEmail;
 use Illuminate\Support\Facades\Notification;
@@ -172,5 +173,22 @@ class EmailCodeTest extends TestCase
         $this->assertStringContainsString('482913', $mail->subject);
         $this->assertStringContainsString('482 913', (string) $mail->render());
         $this->assertStringContainsString('10 minutes', (string) $mail->render());
+    }
+
+    public function test_admin_sees_unverified_doctors_and_can_resend_or_verify(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $doctor = PractitionerProfile::factory()->create();
+        $doctor->user->forceFill(['email_verified_at' => null])->save();
+
+        $this->actingAs($admin)->get(route('admin.verifications.index', ['status' => 'draft']))->assertSee('Email not verified');
+        $this->actingAs($admin)->get(route('admin.verifications.show', $doctor))->assertSee('Email not verified yet')->assertSee('No code has been sent');
+
+        $this->actingAs($admin)->post(route('admin.verifications.email.resend', $doctor))->assertSessionHas('success');
+        Notification::assertSentTo($doctor->user, CodeEmail::class);
+
+        $this->actingAs($admin)->post(route('admin.verifications.email.verify', $doctor))->assertSessionHas('success');
+        $this->assertTrue($doctor->user->fresh()->hasVerifiedEmail());
+        $this->actingAs($doctor->user->fresh())->get(route('practitioner.onboarding.show'))->assertOk();
     }
 }

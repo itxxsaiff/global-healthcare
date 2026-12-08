@@ -23,7 +23,7 @@
                     <td>
                         <div class="cell-user">
                             <x-avatar :profile="$p" size="sm" round />
-                            <div class="min-w-0"><div class="name">{{ $p->user->name }}</div><div class="sub">{{ $p->user->email }}</div></div>
+                            <div class="min-w-0"><div class="name">{{ $p->user->name }}</div><div class="sub">{{ $p->user->email }}</div>@unless ($p->user->email_verified_at)<span class="status tone-warning mt-1"><i class="ri-mail-close-line"></i> Email not verified</span>@endunless</div>
                         </div>
                     </td>
                     <td>{{ $p->primarySpecialty?->name ?? '—' }}</td>
