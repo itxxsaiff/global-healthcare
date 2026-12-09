@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\PractitionerProfile;
+use App\Services\Accounts\AccountRemover;
 use App\Services\Auth\EmailCodeService;
 use App\Services\Media\VideoService;
 use App\Services\Verification\ProfileChecklist;
@@ -31,7 +32,7 @@ class VerificationController extends Controller
 
         $counts = PractitionerProfile::query()->selectRaw('verification_status, COUNT(*) c')->groupBy('verification_status')->pluck('c', 'verification_status');
 
-        return view('admin.verifications.index', compact('profiles', 'tab', 'counts'));
+        return view('admin.verifications.index', compact('profiles', 'tab', 'counts') + ['checklist' => app(ProfileChecklist::class)]);
     }
 
     public function show(PractitionerProfile $profile, ProfileChecklist $checklist): View
@@ -66,6 +67,22 @@ class VerificationController extends Controller
     }
 
     /** Admin has confirmed the address another way (e.g. phone or WhatsApp). */
+    /** Remove a practitioner account and everything uploaded (e.g. test or abandoned sign-ups). */
+    public function destroy(Request $request, PractitionerProfile $profile, AccountRemover $remover): RedirectResponse
+    {
+        $user = $profile->user;
+        if ($reason = $remover->blocker($user)) {
+            return back()->with('error', $reason);
+        }
+        $name = $user->name;
+        $mode = $remover->close($user, $request->user());
+
+        return redirect()->route('admin.verifications.index', ['status' => $request->input('back', $profile->verification_status->value)])
+            ->with('success', $mode === 'deleted'
+                ? "{$name}'s account, profile and documents have been deleted."
+                : "{$name}'s account is closed. Their booking history is kept anonymously; their profile, photo and documents are deleted.");
+    }
+
     /** Doctor can't log in: email them a link to choose a new password. */
     public function sendPasswordReset(PractitionerProfile $profile): RedirectResponse
     {

@@ -307,6 +307,9 @@
                        data-max-kb="{{ \App\Models\Setting::get('headshot_max_kb', 5120) }}" data-max-message="File size exceeds {{ $photoMb }}MB. Please upload a smaller image." data-preview="#headshot-preview">
                 <div class="invalid-feedback js-file-error"></div>
                 <x-field-error name="headshot" />
+                @if ($profile->headshot_path && $editable)
+                    <button type="submit" form="remove-photo" class="btn btn-link btn-sm text-danger px-0 mt-1"><i class="ri-delete-bin-line" aria-hidden="true"></i> Remove picture</button>
+                @endif
                 <p class="form-hint mb-0 mt-2">Your photo, your clinic's logo, or any image you're comfortable with. It doesn't have to be a picture of you. JPG, PNG or WebP, up to {{ $photoMb }} MB. We'll crop it square and compress it automatically.</p>
             </div>
         </div>
@@ -317,6 +320,9 @@
     </div>
 </form>
 
+@if ($profile->headshot_path && $editable)
+    <form id="remove-photo" method="POST" action="{{ route('practitioner.onboarding.photo.destroy') }}" onsubmit="return confirm('Remove your profile picture?')" hidden>@csrf @method('DELETE')</form>
+@endif
 @include('practitioner.partials.intro-video')
 @break
 

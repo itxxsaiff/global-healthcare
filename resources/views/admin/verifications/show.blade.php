@@ -121,16 +121,19 @@
         <div class="card-soft p-4 mb-4">
             <h2 class="h5 mb-3">Decision</h2>
             @if ($status === \App\Enums\VerificationStatus::Pending)
-                <form method="POST" action="{{ route('admin.verifications.approve', $profile) }}" class="mb-3" onsubmit="return confirm('Approve this practitioner?')">
+                <p class="small text-muted">Open each document above, then choose one:</p>
+                <form method="POST" action="{{ route('admin.verifications.approve', $profile) }}" class="mb-4" onsubmit="return confirm('Approve this practitioner?')">
                     @csrf
                     <button class="btn btn-primary w-100"><x-icon name="badge-check" /> Approve & unlock plans</button>
                 </form>
-                <form method="POST" action="{{ route('admin.verifications.reject', $profile) }}">
+                <form method="POST" action="{{ route('admin.verifications.reject', $profile) }}" class="decision-reject">
                     @csrf
-                    <label class="form-label small" for="reason">Or request changes</label>
-                    <textarea id="reason" name="reason" rows="3" class="form-control @error('reason') is-invalid @enderror mb-2" placeholder="e.g. The licence certificate is blurry. Please upload a clearer scan.">{{ old('reason') }}</textarea>
+                    <h3 class="h6 mb-1 text-danger"><i class="ri-close-circle-line" aria-hidden="true"></i> Not approve</h3>
+                    <p class="small text-muted mb-2">The profile goes back to the practitioner with your note. They can delete wrong documents, upload new ones and submit again.</p>
+                    <label class="form-label small" for="reason">What needs fixing?</label>
+                    <textarea id="reason" name="reason" rows="3" class="form-control @error('reason') is-invalid @enderror mb-2" placeholder="e.g. The degree and ID photos are not readable. Please upload clear scans." required minlength="10">{{ old('reason') }}</textarea>
                     <x-field-error name="reason" />
-                    <button class="btn btn-paper w-100"><i class="ri-arrow-go-back-line"></i> Send back with this note</button>
+                    <button class="btn btn-outline-danger w-100"><i class="ri-arrow-go-back-line"></i> Not approve, send back</button>
                 </form>
             @elseif ($status === \App\Enums\VerificationStatus::Approved)
                 <p class="small text-muted">Verified {{ $profile->verified_at?->format('j M Y') }}.</p>
@@ -142,8 +145,11 @@
             @elseif ($status === \App\Enums\VerificationStatus::Suspended)
                 <p class="small">Suspended: {{ $profile->rejection_reason }}</p>
                 <form method="POST" action="{{ route('admin.verifications.reinstate', $profile) }}">@csrf<button class="btn btn-primary w-100"><i class="ri-checkbox-circle-line"></i> Reinstate</button></form>
+            @elseif ($status === \App\Enums\VerificationStatus::Rejected)
+                <p class="small mb-1"><strong>Sent back:</strong> {{ $profile->rejection_reason }}</p>
+                <p class="small text-muted mb-0">Waiting for {{ $profile->user->firstName() }} to update and submit again. It will come back to "Waiting for review".</p>
             @else
-                <p class="small text-muted mb-0">No action available while the profile is "{{ $status->label() }}".</p>
+                <p class="small text-muted mb-0">{{ $profile->user->firstName() }} hasn't submitted the profile yet. The checklist below shows what's still missing.</p>
             @endif
             <x-field-error name="profile" />
         </div>
@@ -156,7 +162,7 @@
             <a href="{{ route('practitioners.show', $profile) }}" target="_blank" class="btn btn-paper btn-sm mt-3 w-100"><x-icon name="eye" /> Preview public profile</a>
         </div>
 
-        <div class="card-soft p-4">
+        <div class="card-soft p-4 mb-4">
             <h2 class="h6 mb-2">History</h2>
             <ul class="timeline mb-0">
                 @forelse ($history as $h)
@@ -165,6 +171,16 @@
                     <li class="text-muted">No history yet.</li>
                 @endforelse
             </ul>
+        </div>
+
+        <div class="card-soft p-4 border-danger-subtle">
+            <h2 class="h6 mb-2">Delete account</h2>
+            <p class="small text-muted">For test, duplicate or abandoned sign-ups. Deletes the account, profile, photo, video and all documents. If there are past bookings, those are kept without the name.</p>
+            <form method="POST" action="{{ route('admin.verifications.destroy', $profile) }}" onsubmit="return confirm('Delete this practitioner account and all their documents? This cannot be undone.')">
+                @csrf @method('DELETE')
+                <input type="hidden" name="back" value="{{ $status->value }}">
+                <button class="btn btn-outline-danger btn-sm w-100"><i class="ri-delete-bin-line" aria-hidden="true"></i> Delete this account</button>
+            </form>
         </div>
     </div>
 </div>

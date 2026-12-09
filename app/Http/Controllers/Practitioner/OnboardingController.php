@@ -133,6 +133,17 @@ class OnboardingController extends Controller
         return $this->next('about', 'Bio and photo saved.');
     }
 
+    public function destroyPhoto(Request $request, ImageService $images): RedirectResponse
+    {
+        $profile = $this->profile($request);
+        abort_unless($profile->verification_status->isEditable(), 403);
+
+        $images->delete($profile->headshot_path);
+        $profile->forceFill(['headshot_path' => null])->save();
+
+        return redirect()->route('practitioner.onboarding.show', ['step' => 'about'])->with('success', 'Picture removed. Add a new one whenever you like.');
+    }
+
     public function documents(DocumentsRequest $request, DocumentStore $store): RedirectResponse
     {
         $profile = $this->profile($request);

@@ -108,6 +108,36 @@
                 </form>
             @endif
         </div>
+
+        @unless ($user->isAdmin())
+            @php $open = $errors->deleteAccount->any(); @endphp
+            <div class="card-soft p-4 mt-4 delete-account" x-data="{ open: @js($open) }">
+                <h2 class="h5 mb-2">Delete account</h2>
+                <p class="small text-muted mb-3">
+                    @if ($user->isPractitioner())
+                        Removes your profile, photo, video and documents from Allbari. Patients will no longer find you.
+                    @else
+                        Removes your account and personal details from Allbari.
+                    @endif
+                    If you have past bookings, they stay in the other person's history without your name. This can't be undone.
+                </p>
+                @if ($deleteBlocker)
+                    <div class="alert alert-light border small mb-0"><x-icon name="info" size="sm" /> {{ $deleteBlocker }}</div>
+                @else
+                    <button type="button" class="btn btn-outline-danger btn-sm" x-show="! open" @click="open = true; $nextTick(() => $refs.pw.focus())">Delete my account</button>
+                    <form method="POST" action="{{ route('account.destroy') }}" x-show="open" @if (! $open) x-cloak @endif onsubmit="return confirm('Delete your Allbari account for good?')">
+                        @csrf @method('DELETE')
+                        <label class="form-label small" for="delete_password">Enter your password to confirm</label>
+                        <input id="delete_password" x-ref="pw" type="password" name="password" autocomplete="current-password" class="form-control mb-2 @error('password', 'deleteAccount') is-invalid @enderror">
+                        @error('password', 'deleteAccount')<div class="invalid-feedback d-block mb-2">{{ $message }}</div>@enderror
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-danger btn-sm">Delete my account</button>
+                            <button type="button" class="btn btn-link btn-sm text-muted" @click="open = false">Keep my account</button>
+                        </div>
+                    </form>
+                @endif
+            </div>
+        @endunless
     </div>
 </div>
 @endsection

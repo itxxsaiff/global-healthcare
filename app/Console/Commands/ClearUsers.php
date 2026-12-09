@@ -3,17 +3,15 @@
 namespace App\Console\Commands;
 
 use App\Enums\Role;
+use App\Enums\VerificationStatus;
 use App\Models\Article;
 use App\Models\Booking;
 use App\Models\Membership;
-use App\Models\PractitionerDocument;
 use App\Models\PractitionerProfile;
-use App\Models\TicketMessage;
 use App\Models\User;
-use App\Services\Media\DocumentStore;
+use App\Services\Accounts\AccountRemover;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Removes every account except admins, plus everything tied to them: practitioner
@@ -24,10 +22,13 @@ use Illuminate\Support\Facades\Storage;
  *   php artisan app:clear-users                       # dry run: shows what would go
  *   php artisan app:clear-users --force               # remove all non-admin accounts
  *   php artisan app:clear-users --practitioners-only --force   # keep patient accounts
+ *   php artisan app:clear-users --status=draft,rejected --force # only practitioners in these
+ *                                         verification states (draft = "Profile incomplete",
+ *                                         rejected = "Changes requested", pending, approved, suspended)
  */
 class ClearUsers extends Command
 {
-    protected $signature = 'app:clear-users {--practitioners-only : Keep patient accounts} {--force : Actually delete (otherwise only reports)}';
+    protected $signature = 'app:clear-users {--practitioners-only : Keep patient accounts} {--status= : Only practitioners with these verification statuses, comma-separated (implies --practitioners-only)} {--force : Actually delete (otherwise only reports)}';
 
     protected $description = 'Delete all practitioners (and optionally patients) with all their data, keeping admin accounts';
 
@@ -40,8 +41,18 @@ class ClearUsers extends Command
             return self::FAILURE;
         }
 
-        $roles = $this->option('practitioners-only') ? [Role::Practitioner] : [Role::Practitioner, Role::Patient];
-        $userIds = User::withTrashed()->whereIn('role', $roles)->pluck('id');
+        $statuses = collect(explode(',', (string) $this->option('status')))->map(fn ($s) => trim($s))->filter();
+        $unknown = $statuses->reject(fn ($s) => VerificationStatus::tryFrom($s));
+        if ($unknown->isNotEmpty()) {
+            $this->error('Unknown status: '.$unknown->implode(', ').'. Use: '.collect(VerificationStatus::cases())->map->value->implode(', '));
+
+            return self::FAILURE;
+        }
+
+        $roles = $this->option('practitioners-only') || $statuses->isNotEmpty() ? [Role::Practitioner] : [Role::Practitioner, Role::Patient];
+        $userIds = User::withTrashed()->whereIn('role', $roles)
+            ->when($statuses->isNotEmpty(), fn ($q) => $q->whereHas('practitionerProfile', fn ($p) => $p->whereIn('verification_status', $statuses)))
+            ->pluck('id');
         $profileIds = PractitionerProfile::query()->whereIn('user_id', $userIds)->pluck('id');
         $bookingIds = Booking::query()->whereIn('patient_id', $userIds)->orWhereIn('practitioner_profile_id', $profileIds)->pluck('id');
         $membershipIds = Membership::query()->whereIn('practitioner_profile_id', $profileIds)->pluck('id');
@@ -69,36 +80,12 @@ class ClearUsers extends Command
             return self::SUCCESS;
         }
 
-        // Files to remove once the database rows are gone.
-        $publicFiles = PractitionerProfile::query()->whereIn('id', $profileIds)->get(['headshot_path', 'intro_video_path'])
-            ->flatMap(fn ($p) => [$p->headshot_path, $p->intro_video_path])
-            ->merge(Article::query()->whereIn('author_id', $userIds)->pluck('featured_image_path'))
-            ->filter()->values()->all();
-        $privateFiles = PractitionerDocument::query()->whereIn('practitioner_profile_id', $profileIds)->pluck('path')
-            ->merge(TicketMessage::query()->whereIn('user_id', $userIds)->pluck('attachment_path'))
-            ->filter()->values()->all();
-
-        DB::transaction(function () use ($userIds, $profileIds, $bookingIds, $paymentIds) {
-            // Money records first: they deliberately block deletes (restrictOnDelete).
-            DB::table('ledger_entries')->whereIn('practitioner_profile_id', $profileIds)->orWhereIn('booking_id', $bookingIds)->delete();
-            DB::table('payouts')->whereIn('practitioner_profile_id', $profileIds)->delete();
-            DB::table('payment_events')->whereIn('payment_id', $paymentIds)->delete();
-            DB::table('payments')->whereIn('id', $paymentIds)->delete();
-            DB::table('bookings')->whereIn('id', $bookingIds)->delete(); // reviews + history cascade
-
-            DB::table('notifications')->where('notifiable_type', 'user')->whereIn('notifiable_id', $userIds)->delete();
-            DB::table('sessions')->whereIn('user_id', $userIds)->delete();
-
-            // Profiles, documents, availability, memberships, questions, answers,
-            // articles, tickets and email codes all cascade from the user.
-            User::withTrashed()->whereIn('id', $userIds)->forceDelete();
-        });
-
-        Storage::disk('public')->delete($publicFiles);
-        Storage::disk(DocumentStore::DISK)->delete($privateFiles);
+        app(AccountRemover::class)->deleteForGood($userIds);
         cache()->forget('settings.all');
 
-        $this->info('Done. Only admin accounts remain. Plans, specialties, settings and pages are unchanged.');
+        $this->info($statuses->isNotEmpty()
+            ? 'Done. Practitioners with status '.$statuses->implode(', ').' were removed. Everyone else is unchanged.'
+            : 'Done. Only admin accounts remain. Plans, specialties, settings and pages are unchanged.');
 
         return self::SUCCESS;
     }

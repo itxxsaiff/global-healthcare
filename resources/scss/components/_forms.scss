@@ -140,3 +140,6 @@
 // "PMDC is only for doctors" note on step 1.
 .licence-note { display: flex; gap: .5rem; align-items: flex-start; padding: .75rem .9rem; border-radius: .8rem; background: $paper; color: $ink-soft;
     .icon { flex-shrink: 0; margin-top: .15rem; color: $forest; } }
+
+// Admin decision panel: "Not approve" sits apart from Approve.
+.decision-reject { padding-top: 1.25rem; border-top: 1px dashed $line-strong; }
