@@ -29,8 +29,8 @@
                     <td>{{ $p->primarySpecialty?->name ?? '—' }}</td>
                     <td>{{ $p->country?->name }}</td>
                     @php
-                        $required = \App\Enums\DocumentType::required();
-                        $docs = $p->documents->pluck('type')->unique()->filter(fn ($t) => $t->isRequired())->count();
+                        $required = $p->requiredDocumentTypes();
+                        $docs = $p->documents->pluck('type')->unique()->filter(fn ($t) => in_array($t, $required, true))->count();
                     @endphp
                     <td><span class="status tone-{{ $docs === count($required) ? 'success' : 'warning' }}">{{ $docs }} / {{ count($required) }} documents</span>@if ($p->documents->count() > $docs)<div class="small text-muted mt-1">{{ $p->documents->count() }} files</div>@endif</td>
                     <td class="small text-nowrap">{{ ($tab === 'pending' ? $p->submitted_at : $p->updated_at)?->diffForHumans() }}</td>

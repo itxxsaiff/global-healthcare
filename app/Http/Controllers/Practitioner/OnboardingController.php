@@ -69,7 +69,7 @@ class OnboardingController extends Controller
     {
         $profile = $this->profile($request);
         $data = $request->validated();
-        $licenceChanged = $profile->license_number !== null && $profile->license_number !== $data['license_number'];
+        $licenceChanged = $profile->license_number !== null && $profile->license_number !== ($data['license_number'] ?? null);
 
         if ((int) $profile->primary_specialty_id !== (int) $data['primary_specialty_id']) {
             $profile->subSpecialties()->detach(); // sub-specialties belong to the old parent

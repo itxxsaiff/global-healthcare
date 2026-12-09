@@ -18,11 +18,11 @@ class ProfileChecklist
         $hasDoc = fn (DocumentType $t) => $docs->contains(fn ($d) => $d->type === $t);
 
         return [
-            'details' => ['label' => 'Professional details & fee', 'step' => 'details', 'done' => filled($p->primary_specialty_id) && filled($p->qualifications) && filled($p->license_number) && filled($p->fee_minor)],
+            'details' => ['label' => 'Professional details & fee', 'step' => 'details', 'done' => filled($p->primary_specialty_id) && filled($p->qualifications) && (filled($p->license_number) || ! $p->requiresLicence()) && filled($p->fee_minor)],
             'focus' => ['label' => 'Languages, sub-specialties & symptoms', 'step' => 'focus', 'done' => $p->languages()->exists() && ($p->subSpecialties()->exists() || $p->conditions()->exists())],
             'bio' => ['label' => 'Bio & headline (max 200 words)', 'step' => 'about', 'done' => filled($p->bio) && filled($p->headline)],
             'photo' => ['label' => 'Profile picture', 'step' => 'about', 'done' => filled($p->headshot_path)],
-            'documents' => ['label' => 'ID, degree and licence documents', 'step' => 'documents', 'done' => collect(DocumentType::required())->every($hasDoc)],
+            'documents' => ['label' => 'ID, degree and licence documents', 'step' => 'documents', 'done' => collect($p->requiredDocumentTypes())->every($hasDoc)],
         ];
     }
 

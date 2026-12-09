@@ -25,7 +25,7 @@ class VerificationController extends Controller
 
         $profiles = PractitionerProfile::query()
             ->where('verification_status', $tab)
-            ->with(['user:id,name,email,email_verified_at,created_at', 'primarySpecialty:id,name', 'country:id,name', 'documents:id,practitioner_profile_id,type'])
+            ->with(['user:id,name,email,email_verified_at,created_at', 'primarySpecialty:id,name,requires_licence', 'country:id,name', 'documents:id,practitioner_profile_id,type'])
             ->orderBy($tab === 'pending' ? 'submitted_at' : 'updated_at', $tab === 'pending' ? 'asc' : 'desc')
             ->paginate(20)->withQueryString();
 

@@ -12,9 +12,10 @@
 
         <div class="row g-3 mb-3">
             <div class="col-sm-6">
-                <label for="date_of_birth" class="form-label">Date of birth</label>
-                <input id="date_of_birth" type="date" name="date_of_birth" value="{{ old('date_of_birth') }}" max="{{ now()->subYears(13)->toDateString() }}" class="form-control @error('date_of_birth') is-invalid @enderror" required>
-                <x-field-error name="date_of_birth" />
+                <label for="age" class="form-label">Age <span class="text-muted fw-normal">(optional)</span></label>
+                <input id="age" type="number" inputmode="numeric" name="age" min="13" max="120" step="1" value="{{ old('age') }}" class="form-control @error('age') is-invalid @enderror" placeholder="e.g. 28">
+                <div class="form-hint">Helps your doctor. Only they see it.</div>
+                <x-field-error name="age" />
             </div>
             <div class="col-sm-6">
                 <label for="phone" class="form-label">Phone <span class="text-muted fw-normal">(optional)</span></label>

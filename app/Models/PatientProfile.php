@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PatientProfile extends Model
 {
-    protected $fillable = ['gender', 'date_of_birth', 'phone', 'country_id'];
+    protected $fillable = ['gender', 'date_of_birth', 'birth_year', 'phone', 'country_id'];
 
     protected function casts(): array
     {
@@ -28,8 +28,9 @@ class PatientProfile extends Model
         return $this->belongsTo(Country::class);
     }
 
+    /** From the date of birth (older accounts) or the optional age given at sign-up. */
     public function age(): ?int
     {
-        return $this->date_of_birth?->age;
+        return $this->date_of_birth?->age ?? ($this->birth_year ? now()->year - $this->birth_year : null);
     }
 }

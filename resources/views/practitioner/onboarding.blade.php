@@ -45,7 +45,11 @@
 
 {{-- ───────── Step 1: details ───────── --}}
 @case('details')
-<form method="POST" action="{{ route('practitioner.onboarding.details') }}" class="card-soft p-4">
+@php
+    $chosenSpecialty = $specialties->firstWhere('id', (int) old('primary_specialty_id', $profile->primary_specialty_id));
+    $needsLicence = $chosenSpecialty?->requires_licence ?? true;
+@endphp
+<form method="POST" action="{{ route('practitioner.onboarding.details') }}" class="card-soft p-4" x-data="{ licence: @js($needsLicence) }">
     @csrf @method('PUT')
     <div class="row g-3">
         @php
@@ -80,9 +84,9 @@
 
         <div class="col-md-6">
             <label class="form-label" for="primary_specialty_id">Main specialty</label>
-            <select id="primary_specialty_id" name="primary_specialty_id" class="form-select @error('primary_specialty_id') is-invalid @enderror">
+            <select id="primary_specialty_id" name="primary_specialty_id" class="form-select @error('primary_specialty_id') is-invalid @enderror" @change="licence = ($event.target.selectedOptions[0]?.dataset.licence ?? '1') !== '0'">
                 <option value="">Choose…</option>
-                @foreach ($specialties as $s)<option value="{{ $s->id }}" @selected(old('primary_specialty_id', $profile->primary_specialty_id) == $s->id)>{{ $s->name }}</option>@endforeach
+                @foreach ($specialties as $s)<option value="{{ $s->id }}" data-licence="{{ $s->requires_licence ? 1 : 0 }}" @selected(old('primary_specialty_id', $profile->primary_specialty_id) == $s->id)>{{ $s->name }}</option>@endforeach
             </select>
             <div class="form-hint">Only non-emergency outpatient specialties are listed.</div>
             <x-field-error name="primary_specialty_id" />
@@ -98,15 +102,22 @@
             <input id="qualifications" name="qualifications" value="{{ old('qualifications', $profile->qualifications) }}" class="form-control @error('qualifications') is-invalid @enderror" placeholder="e.g. MBBS, FCPS (Dermatology), MRCP (UK)">
             <x-field-error name="qualifications" />
         </div>
+        <div class="col-12">
+            <div class="licence-note small" x-show="! licence" @if ($needsLicence) x-cloak @endif>
+                <x-icon name="info" size="sm" /> <span><strong>PMDC is only for doctors.</strong> As a psychologist, dietitian, nutritionist or therapist you can leave these two empty, or add your degree registration number or society membership (e.g. PPA, PNDS) if you have one.</span>
+            </div>
+        </div>
         <div class="col-md-6">
-            <label class="form-label" for="license_number">Licence / registration number</label>
-            <input id="license_number" name="license_number" value="{{ old('license_number', $profile->license_number) }}" class="form-control @error('license_number') is-invalid @enderror" placeholder="e.g. PMDC 12345-P">
-            <div class="form-hint">Checked against your uploaded certificate. Not shown publicly.</div>
+            <label class="form-label" for="license_number">Licence / registration number <span class="text-muted fw-normal" x-show="! licence" @if ($needsLicence) x-cloak @endif>(optional)</span></label>
+            <input id="license_number" name="license_number" value="{{ old('license_number', $profile->license_number) }}" class="form-control @error('license_number') is-invalid @enderror"
+                   placeholder="{{ $needsLicence ? 'e.g. PMDC 12345-P' : 'e.g. PPA-1234 or degree reg. no.' }}" :placeholder="licence ? 'e.g. PMDC 12345-P' : 'e.g. PPA-1234 or degree reg. no.'">
+            <div class="form-hint"><span x-show="licence" @unless ($needsLicence) x-cloak @endunless>Required for doctors. </span>Checked against your uploaded certificate. Not shown publicly.</div>
             <x-field-error name="license_number" />
         </div>
         <div class="col-md-6">
-            <label class="form-label" for="licensing_body">Licensing body</label>
-            <input id="licensing_body" name="licensing_body" value="{{ old('licensing_body', $profile->licensing_body) }}" class="form-control @error('licensing_body') is-invalid @enderror" placeholder="e.g. Pakistan Medical & Dental Council">
+            <label class="form-label" for="licensing_body">Licensing body <span class="text-muted fw-normal" x-show="! licence" @if ($needsLicence) x-cloak @endif>(optional)</span></label>
+            <input id="licensing_body" name="licensing_body" value="{{ old('licensing_body', $profile->licensing_body) }}" class="form-control @error('licensing_body') is-invalid @enderror"
+                   placeholder="{{ $needsLicence ? 'e.g. Pakistan Medical & Dental Council' : 'e.g. PPA, PNDS' }}" :placeholder="licence ? 'e.g. Pakistan Medical & Dental Council' : 'e.g. PPA, PNDS'">
             <x-field-error name="licensing_body" />
         </div>
 
@@ -239,7 +250,7 @@
     <div class="row g-3 mt-1 mb-4">
         <div class="col-md-6">
             <label class="form-label" for="other_languages">Other languages</label>
-            <input id="other_languages" name="other_languages" value="{{ old('other_languages', $profile->other_languages) }}" class="form-control" placeholder="e.g. Punjabi, Pashto">
+            <input id="other_languages" name="other_languages" value="{{ old('other_languages', $profile->other_languages) }}" class="form-control" placeholder="e.g. Hindko, Kashmiri">
         </div>
     </div>
 
@@ -324,14 +335,15 @@
             @php
                 $docs = $profile->documents->where('type', $type)->values();
                 $left = $maxFiles - $docs->count();
+                $required = in_array($type, $profile->requiredDocumentTypes(), true);
             @endphp
             <div class="col-lg-6">
                 <div class="upload-box text-start h-100">
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                         <strong>{{ $type->label() }}</strong>
-                        @unless ($type->isRequired())<span class="small text-muted">Optional</span>@endunless
+                        @unless ($required)<span class="small text-muted">Optional</span>@endunless
                     </div>
-                    <p class="small text-muted mb-2">{{ $type->hint() }}</p>
+                    <p class="small text-muted mb-2">{{ $type === \App\Enums\DocumentType::License && ! $required ? 'Optional for your specialty. Add a society membership card (e.g. PPA, PNDS) if you have one.' : $type->hint() }}</p>
                     @if ($docs->isNotEmpty())
                         <ul class="doc-files list-unstyled mb-2">
                             @foreach ($docs as $doc)
@@ -344,7 +356,7 @@
                                 </li>
                             @endforeach
                         </ul>
-                    @elseif ($type->isRequired())
+                    @elseif ($required)
                         <p class="small text-muted mb-2">Not uploaded yet</p>
                     @endif
                     @if ($left > 0)

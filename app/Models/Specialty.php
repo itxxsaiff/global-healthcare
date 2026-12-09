@@ -10,11 +10,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Specialty extends Model
 {
-    protected $fillable = ['parent_id', 'name', 'slug', 'practitioner_label', 'summary', 'icon', 'sort', 'is_active'];
+    /**
+     * Not doctors, so no PMDC licence: the licence number, licensing body and licence
+     * certificate are optional for these (they may add PPA / PNDS membership instead).
+     */
+    public const NO_LICENCE_SLUGS = ['clinical-psychologists-counselors', 'dietitians-clinical-nutritionists', 'speech-occupational-therapists'];
+
+    protected $fillable = ['parent_id', 'name', 'slug', 'practitioner_label', 'summary', 'icon', 'requires_licence', 'sort', 'is_active'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'requires_licence' => 'boolean'];
     }
 
     public function parent(): BelongsTo

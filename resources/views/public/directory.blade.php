@@ -16,7 +16,7 @@
         $heading = 'Find a practitioner';
         $intro = 'Every practitioner here has had their identity, degree and licence checked by our team.';
     }
-    $hasFilters = $filters['gender'] || $filters['languages'] || $filters['tags'] || $filters['country'] || $filters['sub'] || $filters['fee_min'] !== null || $filters['fee_max'] !== null || ($filters['q'] ?? '') !== '' || (! $cond && $filters['condition']) || (! isset($fixed['specialty']) && $filters['specialty']);
+    $hasFilters = $filters['gender'] || $filters['languages'] || $filters['language_other'] !== '' || $filters['tags'] || $filters['country'] || $filters['sub'] || $filters['fee_min'] !== null || $filters['fee_max'] !== null || ($filters['q'] ?? '') !== '' || (! $cond && $filters['condition']) || (! isset($fixed['specialty']) && $filters['specialty']);
 @endphp
 @section('title', $heading)
 @section('description', \Illuminate\Support\Str::limit(strip_tags($intro ?? ''), 155))
@@ -166,6 +166,8 @@
                             <label class="form-check-label" for="fl-{{ $lang->code }}">{{ $lang->name }}</label>
                         </div>
                     @endforeach
+                    <label class="form-label small text-muted mt-2 mb-1" for="f-lang-other">Other language</label>
+                    <input id="f-lang-other" name="language_other" value="{{ $filters['language_other'] }}" maxlength="40" class="form-control form-control-sm" placeholder="e.g. Hindko, Kashmiri">
                 </div>
 
                 @unless ($cityM)

@@ -43,7 +43,7 @@
             <div class="row g-3">
                 @foreach (\App\Enums\DocumentType::cases() as $type)
                     @php $docs = $profile->documents->where('type', $type)->values(); @endphp
-                    @continue($docs->isEmpty() && ! $type->isRequired())
+                    @continue($docs->isEmpty() && ! in_array($type, $profile->requiredDocumentTypes(), true))
                     <div class="col-12">
                         <div class="small fw-bold mb-2">{{ $type->label() }} @if ($docs->count() > 1)<span class="text-muted fw-normal">· {{ $docs->count() }} files</span>@endif</div>
                         @if ($docs->isEmpty())

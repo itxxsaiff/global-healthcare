@@ -99,14 +99,21 @@
                     </div>
                 </div>
                 <div class="col-sm-6 col-lg">
-                    <div class="field">
+                    <div class="field" x-data="{ lang: '' }">
                         <x-icon name="languages" />
-                        <select name="languages[]" class="form-select" aria-label="Preferred language">
+                        <select name="languages[]" class="form-select" aria-label="Preferred language" x-model="lang" x-show="lang !== 'other'" :disabled="lang === 'other'">
                             <option value="">Any language</option>
                             @foreach ($languages as $lang)
                                 <option value="{{ $lang->code }}">{{ $lang->name }}</option>
                             @endforeach
+                            <option value="other">Other language…</option>
                         </select>
+                        <template x-if="lang === 'other'">
+                            <div class="field-other">
+                                <input type="text" name="language_other" maxlength="40" class="form-control" placeholder="Type your language" aria-label="Your language" x-init="$nextTick(() => $el.focus())">
+                                <button type="button" class="field-clear" @click="lang = ''" aria-label="Back to the language list"><i class="ri-close-line" aria-hidden="true"></i></button>
+                            </div>
+                        </template>
                     </div>
                 </div>
                 <div class="col-sm-6 col-lg-auto">
@@ -151,26 +158,12 @@
     </div>
 </section>
 
-{{-- ───────────── Plans + How it works ───────────── --}}
+{{-- ───────────── How it works (+ plans, only for practitioners who ask) ───────────── --}}
 <section class="section-tight">
     <div class="container">
         <div class="row g-4">
-            <div class="col-lg-5">
-                <div class="plans-banner d-flex flex-column">
-                    <span class="crown"><x-icon name="crown" /></span>
-                    <span class="eyebrow text-mint mb-2">For practitioners</span>
-                    <h2 class="mb-2" style="max-width: 15rem">Practitioner subscription plans</h2>
-                    <p class="mb-4" style="max-width: 22rem">Get verified once, set your own fees and hours, and reach patients across Pakistan, the Gulf, the UK and North America.</p>
-                    <div class="mt-auto">
-                        @if ($planLines['starter'])<div class="plan-line"><span>Pakistan · {{ $planLines['starter']->name }}</span><strong>Free + {{ $planLines['starter']->commissionPercent() }}% per booking</strong></div>@endif
-                        @if ($planLines['pkPro'])<div class="plan-line"><span>Pakistan · Pro</span><strong>{{ $planLines['pkPro']->priceLabel() }} / month</strong></div>@endif
-                        @if ($planLines['intlFrom'])<div class="plan-line mb-3"><span>International</span><strong>from {{ $planLines['intlFrom']->priceLabel() }} / month</strong></div>@endif
-                        <a href="{{ route('for-practitioners') }}#plans" class="btn btn-cream">View plans <x-icon name="arrow-right" class="icon-arrow" /></a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-7">
-                <div class="how-card">
+            <div class="col-12">
+                <div class="how-card is-wide">
                     <span class="eyebrow">How it works</span>
                     <h2 class="section-title mb-0" style="font-size: clamp(1.4rem, 2.2vw, 1.75rem)">From search to session in four steps</h2>
                     <div class="how-steps">
@@ -200,6 +193,32 @@
                         <div><x-icon name="users" /> Choose your practitioner's gender</div>
                         <div><x-icon name="clock" /> Times shown in your time zone</div>
                         <div><x-icon name="lock" /> Private & confidential</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12" x-data="{ open: false }" id="practitioner-plans">
+                <div class="practitioner-strip">
+                    <span class="icon-tile tone-teal"><x-icon name="stethoscope" /></span>
+                    <div class="flex-grow-1">
+                        <strong>Are you a practitioner?</strong>
+                        <span class="d-block text-muted small">Get verified once, set your own fee and hours, and reach patients in Pakistan and abroad.</span>
+                    </div>
+                    <button type="button" class="btn btn-paper" @click="open = ! open" :aria-expanded="open" aria-controls="plans-card">
+                        <span x-text="open ? 'Hide plans' : 'See our plans'">See our plans</span> <i class="ri-arrow-down-s-line" :class="open && 'rotate-180'" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div id="plans-card" class="plans-reveal" x-show="open" x-cloak x-transition.opacity.duration.200ms>
+                <div class="plans-banner d-flex flex-column">
+                        <span class="crown"><x-icon name="crown" /></span>
+                        <span class="eyebrow text-mint mb-2">For practitioners</span>
+                        <h2 class="h3 mb-2" style="max-width: 15rem">Practitioner subscription plans</h2>
+                        <p class="mb-4" style="max-width: 22rem">Get verified once, set your own fees and hours, and reach patients across Pakistan, the Gulf, the UK and North America.</p>
+                        <div class="mt-auto">
+                            @if ($planLines['starter'])<div class="plan-line"><span>Pakistan · {{ $planLines['starter']->name }}</span><strong>Free + {{ $planLines['starter']->commissionPercent() }}% per booking</strong></div>@endif
+                            @if ($planLines['pkPro'])<div class="plan-line"><span>Pakistan · Pro</span><strong>{{ $planLines['pkPro']->priceLabel() }} / month</strong></div>@endif
+                            @if ($planLines['intlFrom'])<div class="plan-line mb-3"><span>International</span><strong>from {{ $planLines['intlFrom']->priceLabel() }} / month</strong></div>@endif
+                            <a href="{{ route('for-practitioners') }}#plans" class="btn btn-cream">View plans <x-icon name="arrow-right" class="icon-arrow" /></a>
+                        </div>
                     </div>
                 </div>
             </div>

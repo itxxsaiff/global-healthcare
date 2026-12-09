@@ -38,14 +38,17 @@ class CreateNewUser implements CreatesNewUsers
             'gender' => ['required', Rule::in($genders)],
             'country_id' => ['required', 'integer', Rule::exists('countries', 'id')],
             'timezone' => ['nullable', 'timezone:all'],
-            'date_of_birth' => [Rule::requiredIf(! $isPractitioner), 'nullable', 'date', 'before:-13 years', 'after:-120 years'],
+            // Patients: optional age instead of a date of birth (client request, 10 Dec 2026).
+            'age' => ['nullable', 'integer', 'min:13', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30', 'regex:/^[+0-9\s()-]{7,30}$/'],
             'terms' => ['accepted'],
         ] + ($isPractitioner ? [] : [
             // Patients only: acknowledge this is not an emergency service.
             'telehealth_consent' => ['accepted'],
         ]), [
-            'date_of_birth.before' => 'You need to be at least 13 years old to create an account.',
+            'age.min' => 'You need to be at least 13 years old to create an account.',
+            'age.max' => 'Please check your age.',
+            'age.integer' => 'Please enter your age as a number, e.g. 28.',
             'terms.accepted' => 'Please accept the Terms and Privacy Policy to continue.',
             'telehealth_consent.accepted' => 'Please confirm you understand this service is not for emergencies.',
         ])->validate();
@@ -81,7 +84,7 @@ class CreateNewUser implements CreatesNewUsers
             } else {
                 $user->patientProfile()->create([
                     'gender' => $data['gender'],
-                    'date_of_birth' => $data['date_of_birth'],
+                    'birth_year' => filled($data['age'] ?? null) ? now()->year - (int) $data['age'] : null,
                     'phone' => $data['phone'] ?? null,
                     'country_id' => $country->id,
                 ]);

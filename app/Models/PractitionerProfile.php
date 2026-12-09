@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DocumentType;
 use App\Enums\Gender;
 use App\Enums\Market;
 use App\Enums\MembershipStatus;
@@ -337,6 +338,18 @@ class PractitionerProfile extends Model
         }
 
         return null;
+    }
+
+    /** Doctors need a PMDC (or similar) licence; psychologists, dietitians and therapists don't. */
+    public function requiresLicence(): bool
+    {
+        return $this->primarySpecialty?->requires_licence ?? true;
+    }
+
+    /** @return list<DocumentType> documents needed before submitting for verification */
+    public function requiredDocumentTypes(): array
+    {
+        return array_values(array_filter(DocumentType::required(), fn (DocumentType $t) => $t !== DocumentType::License || $this->requiresLicence()));
     }
 
     public function hasDocument(string $type): bool

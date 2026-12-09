@@ -57,8 +57,14 @@ class PractitionerSearch
             $query->where('gender', $f['gender']);
         }
 
-        if ($f['languages']) {
-            $query->whereHas('languages', fn ($l) => $l->whereIn('code', $f['languages']));
+        if ($f['languages'] || $f['language_other'] !== '') {
+            // Ticked languages, or one typed under "Other": a doctor who speaks any of them matches.
+            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $f['language_other']).'%';
+            $query->where(fn (Builder $q) => $q
+                ->when($f['languages'], fn ($q) => $q->orWhereHas('languages', fn ($l) => $l->whereIn('code', $f['languages'])))
+                ->when($f['language_other'] !== '', fn ($q) => $q
+                    ->orWhere('other_languages', 'like', $like)
+                    ->orWhereHas('languages', fn ($l) => $l->where('name', 'like', $like))));
         }
 
         if ($f['tags']) {
@@ -167,6 +173,7 @@ class PractitionerSearch
             'condition' => $condition,
             'gender' => in_array($input['gender'] ?? null, ['male', 'female', 'transgender'], true) ? $input['gender'] : null,
             'languages' => array_values(array_filter((array) ($input['languages'] ?? []), fn ($c) => is_string($c) && preg_match('/^[a-z]{2,3}$/', $c))),
+            'language_other' => Str::limit(Str::squish((string) ($input['language_other'] ?? '')), 40, ''),
             'tags' => array_values(array_filter((array) ($input['tags'] ?? []), fn ($t) => is_string($t) && preg_match('/^[a-z0-9-]+$/', $t))),
             'country' => $country,
             'city' => $city,

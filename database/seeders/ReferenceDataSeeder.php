@@ -61,7 +61,8 @@ class ReferenceDataSeeder extends Seeder
     private function languages(): void
     {
         // Preset list from the client document; "Other" is a free-text field on the profile.
-        $languages = ['ur' => 'Urdu', 'en' => 'English', 'ar' => 'Arabic', 'fr' => 'French', 'de' => 'German', 'es' => 'Spanish', 'hi' => 'Hindi', 'tr' => 'Turkish'];
+        $languages = ['ur' => 'Urdu', 'en' => 'English', 'ar' => 'Arabic', 'fr' => 'French', 'de' => 'German', 'es' => 'Spanish', 'hi' => 'Hindi', 'tr' => 'Turkish',
+            'pa' => 'Punjabi', 'ps' => 'Pashto', 'sd' => 'Sindhi', 'skr' => 'Saraiki', 'bal' => 'Balochi'];
 
         $i = 0;
         foreach ($languages as $code => $name) {
@@ -105,8 +106,10 @@ class ReferenceDataSeeder extends Seeder
         ];
 
         foreach ($tree as $i => [$name, $label, $summary, $icon, $children]) {
-            $parent = Specialty::query()->updateOrCreate(['slug' => Str::slug(str_replace('/', ' ', $name))], [
+            $slug = Str::slug(str_replace('/', ' ', $name));
+            $parent = Specialty::query()->updateOrCreate(['slug' => $slug], [
                 'parent_id' => null,
+                'requires_licence' => ! in_array($slug, Specialty::NO_LICENCE_SLUGS, true),
                 'name' => $name,
                 'practitioner_label' => $label,
                 'summary' => $summary,
