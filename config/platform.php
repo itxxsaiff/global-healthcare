@@ -67,6 +67,10 @@ return [
     'support_email' => env('SUPPORT_EMAIL', 'support@allbari.com'),
     'admin_alert_email' => env('ADMIN_ALERT_EMAIL', 'admin@allbari.com'),
 
+    // Admins must turn on two-factor authentication in production. Set ADMIN_REQUIRE_2FA=false
+    // in .env only while testing, then remove it again: the admin panel shows ID cards and licences.
+    'admin_require_2fa' => (bool) env('ADMIN_REQUIRE_2FA', true),
+
     // Forum / blog
     'questions_per_page' => 12,
     'answers_require_approval' => false,

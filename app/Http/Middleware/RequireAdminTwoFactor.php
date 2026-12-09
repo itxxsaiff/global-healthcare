@@ -13,7 +13,7 @@ class RequireAdminTwoFactor
     {
         $user = $request->user();
 
-        if (app()->isProduction() && $user?->isAdmin() && ! $user->hasEnabledTwoFactorAuthentication()) {
+        if (app()->isProduction() && config('platform.admin_require_2fa') && $user?->isAdmin() && ! $user->hasEnabledTwoFactorAuthentication()) {
             return redirect()->route('account.edit')
                 ->with('warning', 'Please turn on two-factor authentication before using the admin panel.');
         }
