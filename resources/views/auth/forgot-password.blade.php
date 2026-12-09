@@ -7,7 +7,7 @@
         @csrf
         <div class="mb-4">
             <label for="email" class="form-label">Email address</label>
-            <input id="email" type="email" name="email" value="{{ old('email') }}" class="form-control form-control-lg @error('email') is-invalid @enderror" required autofocus>
+            <input id="email" type="email" name="email" value="{{ old('email', request()->query('email')) }}" class="form-control form-control-lg @error('email') is-invalid @enderror" required autofocus>
             <x-field-error name="email" />
         </div>
         <button class="btn btn-primary btn-lg w-100">Email me a reset link</button>

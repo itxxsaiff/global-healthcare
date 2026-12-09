@@ -78,7 +78,7 @@
 <section class="directory-search">
     <div class="container">
         <form method="GET" action="{{ url()->current() }}" class="search-bar" role="search">
-            @include('public.partials.hidden-query', ['except' => ['q', 'specialty', 'country', 'city']])
+            @include('public.partials.hidden-query', ['except' => ['q', 'specialty', 'country', 'city', 'city_name']])
             <div class="row g-2">
                 <div class="col-lg">
                     <div class="field">
@@ -171,14 +171,20 @@
                 @unless ($cityM)
                     @if ($filters['country'])<input type="hidden" name="country" value="{{ strtolower($filters['country']->iso2) }}">@endif
                     @if ($cities->isNotEmpty())
-                        <div class="filter-group">
+                        @php $cityPick = $filters['city_name'] !== '' ? 'other' : ($filters['city']?->slug ?? ''); @endphp
+                        <div class="filter-group" x-data="{ city: @js($cityPick) }">
                             <label class="filter-title" for="f-city">City in {{ $filters['country']?->name }}</label>
-                            <select id="f-city" name="city" class="form-select">
+                            <select id="f-city" name="city" class="form-select" x-model="city">
                                 <option value="">All cities</option>
                                 @foreach ($cities as $c)
-                                    <option value="{{ $c->slug }}" @selected($filters['city']?->id === $c->id)>{{ $c->name }}</option>
+                                    <option value="{{ $c->slug }}" @selected($cityPick === $c->slug)>{{ $c->name }}</option>
                                 @endforeach
+                                <option value="other" @selected($cityPick === 'other')>Other city…</option>
                             </select>
+                            <div x-show="city === 'other'" @if ($cityPick !== 'other') x-cloak @endif class="mt-2">
+                                <label class="visually-hidden" for="f-city-name">Type your city</label>
+                                <input id="f-city-name" name="city_name" value="{{ $filters['city_name'] }}" maxlength="80" class="form-control" placeholder="Type your city, e.g. Wah Cantt" :disabled="city !== 'other'">
+                            </div>
                         </div>
                     @endif
                 @endunless

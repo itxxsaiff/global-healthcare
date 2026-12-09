@@ -24,18 +24,21 @@ class AboutRequest extends FormRequest
             'bio' => ['required', 'string', 'max:2000', new MaxWords(PractitionerProfile::BIO_MAX_WORDS, 40)],
             'headshot' => [
                 Rule::requiredIf(! $hasPhoto), 'nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp',
-                'max:'.Setting::get('headshot_max_kb', 2048), 'dimensions:min_width=300,min_height=300',
+                'max:'.Setting::get('headshot_max_kb', 5120), 'dimensions:min_width=200,min_height=200',
             ],
         ];
     }
 
     public function messages(): array
     {
+        $mb = round(Setting::get('headshot_max_kb', 5120) / 1024);
+
         return [
-            'headshot.max' => 'File size exceeds 2MB. Please upload a smaller photo.',
-            'headshot.dimensions' => 'Please use a photo at least 300×300 pixels.',
-            'headshot.mimes' => 'Please upload a JPG, PNG or WebP photo.',
-            'headshot.required' => 'A professional headshot is required.',
+            'headshot.max' => "File size exceeds {$mb}MB. Please upload a smaller image.",
+            'headshot.dimensions' => 'Please use an image at least 200×200 pixels.',
+            'headshot.mimes' => 'Please upload a JPG, PNG or WebP image.',
+            'headshot.mimetypes' => 'Please upload a JPG, PNG or WebP image.',
+            'headshot.required' => 'Please add a profile picture. It can be any image you like, it does not have to be your photo.',
         ];
     }
 }

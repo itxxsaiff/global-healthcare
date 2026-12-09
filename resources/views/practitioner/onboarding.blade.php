@@ -5,7 +5,7 @@
     $status = $profile->verification_status;
     $stepKeys = array_keys($steps);
     $stepDone = ['details' => $checklist['details']['done'], 'focus' => $checklist['focus']['done'], 'about' => $checklist['bio']['done'] && $checklist['photo']['done'], 'documents' => $checklist['documents']['done'], 'review' => false];
-    $docMb = round(\App\Models\Setting::get('document_max_kb', 3072) / 1024);
+    $docMb = round(\App\Models\Setting::get('document_max_kb', 5120) / 1024);
 @endphp
 @section('content')
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
@@ -48,14 +48,26 @@
 <form method="POST" action="{{ route('practitioner.onboarding.details') }}" class="card-soft p-4">
     @csrf @method('PUT')
     <div class="row g-3">
-        <div class="col-sm-3">
+        @php
+            $titles = \App\Models\PractitionerProfile::TITLES;
+            $customTitle = filled($profile->title) && ! in_array($profile->title, $titles, true);
+            $titleValue = old('title', $customTitle ? 'other' : $profile->title);
+        @endphp
+        <div class="col-sm-4" x-data="{ title: @js($titleValue ?? '') }">
             <label class="form-label" for="title">Title</label>
-            <select id="title" name="title" class="form-select">
+            <select id="title" name="title" class="form-select" x-model="title">
                 <option value="">None</option>
-                @foreach (['Dr.', 'Prof.', 'Mr.', 'Ms.', 'Mrs.'] as $t)<option @selected(old('title', $profile->title) === $t)>{{ $t }}</option>@endforeach
+                @foreach ($titles as $t)<option @selected($titleValue === $t)>{{ $t }}</option>@endforeach
+                <option value="other" @selected($titleValue === 'other')>Other (type your own)</option>
             </select>
+            <div x-show="title === 'other'" @if ($titleValue !== 'other') x-cloak @endif class="mt-2">
+                <label class="visually-hidden" for="title_other">Your title</label>
+                <input id="title_other" name="title_other" maxlength="40" value="{{ old('title_other', $customTitle ? $profile->title : '') }}" class="form-control @error('title_other') is-invalid @enderror" placeholder="e.g. Dietitian, Counsellor">
+            </div>
+            <x-field-error name="title_other" />
+            <div class="form-hint">Shown before your name, e.g. "Psychologist Amna Khan".</div>
         </div>
-        <div class="col-sm-9">
+        <div class="col-sm-8">
             <span class="form-label d-block">Gender <span class="text-muted fw-normal">(patients can filter by this)</span></span>
             <div class="segmented">
                 @foreach (\App\Enums\Gender::forPractitioners() as $g)
@@ -103,12 +115,20 @@
             <input class="form-control" value="{{ $profile->country?->name }}" disabled>
             <div class="form-hint">Sets your plan currency. Contact support to change it.</div>
         </div>
-        <div class="col-md-4">
+        @php $cityValue = (string) old('city_id', $profile->city_other ? 'other' : $profile->city_id); @endphp
+        <div class="col-md-4" x-data="{ city: @js($cityValue) }">
             <label class="form-label" for="city_id">City</label>
-            <select id="city_id" name="city_id" class="form-select">
+            <select id="city_id" name="city_id" class="form-select @error('city_id') is-invalid @enderror" x-model="city">
                 <option value="">Prefer not to say</option>
-                @foreach ($profile->country?->cities ?? [] as $c)<option value="{{ $c->id }}" @selected(old('city_id', $profile->city_id) == $c->id)>{{ $c->name }}</option>@endforeach
+                @foreach ($profile->country?->cities ?? [] as $c)<option value="{{ $c->id }}" @selected($cityValue === (string) $c->id)>{{ $c->name }}</option>@endforeach
+                <option value="other" @selected($cityValue === 'other')>Other (type your city)</option>
             </select>
+            <div x-show="city === 'other'" @if ($cityValue !== 'other') x-cloak @endif class="mt-2">
+                <label class="visually-hidden" for="city_other">Your city</label>
+                <input id="city_other" name="city_other" maxlength="80" value="{{ old('city_other', $profile->city_other) }}" class="form-control @error('city_other') is-invalid @enderror" placeholder="e.g. Wah Cantt">
+            </div>
+            <x-field-error name="city_id" />
+            <x-field-error name="city_other" />
         </div>
         <div class="col-md-4">
             <label class="form-label" for="timezone">Your time zone</label>
@@ -166,26 +186,48 @@
         $langIds = old('languages', $profile->languages->pluck('id')->all());
         $subs = $profile->primarySpecialty?->children()->where('is_active', true)->get() ?? collect();
     @endphp
+    @php
+        $otherSpec = old('other_specialties', $profile->other_specialties);
+        $otherCond = old('other_conditions', $profile->other_conditions);
+    @endphp
     <h2 class="h5">Sub-specialties</h2>
-    @if ($subs->isEmpty())
-        <p class="text-muted small">Choose your main specialty in step 1 first.</p>
-    @else
-        <p class="text-muted small">Within {{ $profile->primarySpecialty->name }}, what do you focus on?</p>
-        <div class="check-grid mb-4">
+    <div x-data="{ other: @js(filled($otherSpec)) }" class="mb-4">
+        @if ($subs->isEmpty())
+            <p class="text-muted small">{{ $profile->primarySpecialty ? 'Tick "Other" to type the areas you focus on.' : 'Choose your main specialty in step 1 to see the list, or tick "Other" and type your own.' }}</p>
+        @else
+            <p class="text-muted small">Within {{ $profile->primarySpecialty->name }}, what do you focus on?</p>
+        @endif
+        <div class="check-grid">
             @foreach ($subs as $s)
                 <div class="form-check"><input class="form-check-input" type="checkbox" name="sub_specialties[]" value="{{ $s->id }}" id="sub-{{ $s->id }}" @checked(in_array($s->id, $subIds))><label class="form-check-label" for="sub-{{ $s->id }}">{{ $s->name }}</label></div>
             @endforeach
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="sub-other" x-model="other"><label class="form-check-label" for="sub-other">Other</label></div>
         </div>
-    @endif
+        <div x-show="other" @unless (filled($otherSpec)) x-cloak @endunless class="mt-3">
+            <label class="form-label" for="other_specialties">Your other specialties</label>
+            <textarea id="other_specialties" name="other_specialties" rows="2" maxlength="300" class="form-control @error('other_specialties') is-invalid @enderror" placeholder="e.g. Grief counselling, Couples therapy, Sports nutrition" :disabled="! other">{{ $otherSpec }}</textarea>
+            <div class="form-hint">Separate each one with a comma. They appear on your profile and patients can search for them.</div>
+            <x-field-error name="other_specialties" />
+        </div>
+    </div>
 
     <h2 class="h5">Symptoms & conditions you treat</h2>
     <p class="text-muted small">Patients often search by symptom. Pick up to 15.</p>
-    <div class="check-grid mb-4">
-        @foreach ($conditions as $c)
-            <div class="form-check"><input class="form-check-input" type="checkbox" name="conditions[]" value="{{ $c->id }}" id="cond-{{ $c->id }}" @checked(in_array($c->id, $condIds))><label class="form-check-label" for="cond-{{ $c->id }}">{{ $c->name }}</label></div>
-        @endforeach
+    <div x-data="{ other: @js(filled($otherCond)) }" class="mb-4">
+        <div class="check-grid">
+            @foreach ($conditions as $c)
+                <div class="form-check"><input class="form-check-input" type="checkbox" name="conditions[]" value="{{ $c->id }}" id="cond-{{ $c->id }}" @checked(in_array($c->id, $condIds))><label class="form-check-label" for="cond-{{ $c->id }}">{{ $c->name }}</label></div>
+            @endforeach
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="cond-other" x-model="other"><label class="form-check-label" for="cond-other">Other</label></div>
+        </div>
+        <x-field-error name="conditions" />
+        <div x-show="other" @unless (filled($otherCond)) x-cloak @endunless class="mt-3">
+            <label class="form-label" for="other_conditions">Other conditions you treat</label>
+            <textarea id="other_conditions" name="other_conditions" rows="2" maxlength="300" class="form-control @error('other_conditions') is-invalid @enderror" placeholder="e.g. Eating disorders, Phobias, PCOS" :disabled="! other">{{ $otherCond }}</textarea>
+            <div class="form-hint">Separate each one with a comma.</div>
+            <x-field-error name="other_conditions" />
+        </div>
     </div>
-    <x-field-error name="conditions" />
 
     <h2 class="h5">Languages you consult in</h2>
     <div class="check-grid mb-2">
@@ -239,7 +281,8 @@
             </div>
         </div>
         <div class="col-lg-4">
-            <span class="form-label d-block">Professional headshot</span>
+            @php $photoMb = round(\App\Models\Setting::get('headshot_max_kb', 5120) / 1024); @endphp
+            <span class="form-label d-block">Profile picture</span>
             <div class="upload-box">
                 <div class="mb-3 d-flex justify-content-center">
                     @if ($profile->headshotUrl())
@@ -250,10 +293,10 @@
                     @endif
                 </div>
                 <input type="file" name="headshot" accept="image/jpeg,image/png,image/webp" class="form-control @error('headshot') is-invalid @enderror"
-                       data-max-kb="{{ \App\Models\Setting::get('headshot_max_kb', 2048) }}" data-max-message="File size exceeds 2MB. Please upload a smaller photo." data-preview="#headshot-preview">
+                       data-max-kb="{{ \App\Models\Setting::get('headshot_max_kb', 5120) }}" data-max-message="File size exceeds {{ $photoMb }}MB. Please upload a smaller image." data-preview="#headshot-preview">
                 <div class="invalid-feedback js-file-error"></div>
                 <x-field-error name="headshot" />
-                <p class="form-hint mb-0 mt-2">JPG, PNG or WebP, up to 2 MB. Face clearly visible, plain background. We'll crop it square and compress it automatically.</p>
+                <p class="form-hint mb-0 mt-2">Your photo, your clinic's logo, or any image you're comfortable with. It doesn't have to be a picture of you. JPG, PNG or WebP, up to {{ $photoMb }} MB. We'll crop it square and compress it automatically.</p>
             </div>
         </div>
     </div>
@@ -275,25 +318,45 @@
         <div class="small"><strong>Private and secure.</strong> Documents are stored in a private folder on our server, never on the public website. Only our verification team can open them, and every view is logged.</div>
     </div>
     <x-field-error name="documents" />
+    @php $maxFiles = \App\Models\PractitionerProfile::MAX_FILES_PER_DOCUMENT; @endphp
     <div class="row g-3">
         @foreach ($documentTypes as $type)
-            @php $doc = $profile->documents->firstWhere('type', $type); @endphp
-            <div class="col-lg-4">
+            @php
+                $docs = $profile->documents->where('type', $type)->values();
+                $left = $maxFiles - $docs->count();
+            @endphp
+            <div class="col-lg-6">
                 <div class="upload-box text-start h-100">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                         <strong>{{ $type->label() }}</strong>
-                        @if ($doc)<x-status :status="$doc->status" />@endif
+                        @unless ($type->isRequired())<span class="small text-muted">Optional</span>@endunless
                     </div>
-                    @if ($doc)
-                        <a href="{{ route('documents.show', $doc) }}" target="_blank" class="small d-inline-flex gap-1 align-items-center mb-2"><x-icon name="file-text" size="sm" /> {{ \Illuminate\Support\Str::limit($doc->original_name, 28) }} ({{ $doc->sizeLabel() }})</a>
-                    @else
+                    <p class="small text-muted mb-2">{{ $type->hint() }}</p>
+                    @if ($docs->isNotEmpty())
+                        <ul class="doc-files list-unstyled mb-2">
+                            @foreach ($docs as $doc)
+                                <li>
+                                    <a href="{{ route('documents.show', $doc) }}" target="_blank" class="small doc-name"><x-icon name="file-text" size="sm" /> <span>{{ \Illuminate\Support\Str::limit($doc->original_name, 60) }} <span class="text-muted text-nowrap">({{ $doc->sizeLabel() }})</span></span></a>
+                                    <x-status :status="$doc->status" />
+                                    @if ($editable)
+                                        <button type="submit" form="remove-doc-{{ $doc->id }}" class="btn btn-link btn-sm text-danger p-0 ms-auto" aria-label="Remove {{ $doc->original_name }}" title="Remove"><i class="ri-close-line" aria-hidden="true"></i></button>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    @elseif ($type->isRequired())
                         <p class="small text-muted mb-2">Not uploaded yet</p>
                     @endif
-                    <input type="file" name="{{ $type->value }}" accept="application/pdf,image/jpeg,image/png" class="form-control form-control-sm @error($type->value) is-invalid @enderror"
-                           data-max-kb="{{ \App\Models\Setting::get('document_max_kb', 3072) }}" data-max-message="File size exceeds {{ $docMb }}MB. Please upload a compressed document to ensure fast processing">
-                    <div class="invalid-feedback js-file-error"></div>
-                    <x-field-error :name="$type->value" />
-                    <p class="form-hint mb-0">{{ $doc ? 'Choose a file to replace it. ' : '' }}PDF, JPG or PNG, max {{ $docMb }} MB.</p>
+                    @if ($left > 0)
+                        <input type="file" name="{{ $type->value }}[]" multiple accept="application/pdf,image/jpeg,image/png" class="form-control form-control-sm @error($type->value) is-invalid @enderror @error($type->value.'.*') is-invalid @enderror"
+                               data-max-kb="{{ \App\Models\Setting::get('document_max_kb', 5120) }}" data-max-files="{{ $left }}" data-max-message="File size exceeds {{ $docMb }}MB. Please upload a compressed document to ensure fast processing">
+                        <div class="invalid-feedback js-file-error"></div>
+                        <x-field-error :name="$type->value" />
+                        @foreach ($errors->get($type->value.'.*') as $messages)<div class="invalid-feedback d-block">{{ $messages[0] }}</div>@endforeach
+                        <p class="form-hint mb-0">PDF, JPG or PNG, max {{ $docMb }} MB each. {{ $docs->isEmpty() ? "You can choose up to {$maxFiles} files." : "You can add {$left} more." }}</p>
+                    @else
+                        <p class="form-hint mb-0">That's the maximum of {{ $maxFiles }} files. Remove one to add another.</p>
+                    @endif
                 </div>
             </div>
         @endforeach
@@ -303,6 +366,9 @@
         <button class="btn btn-primary"><x-icon name="upload" /> Upload</button>
     </div>
 </form>
+@foreach ($profile->documents as $doc)
+    <form id="remove-doc-{{ $doc->id }}" method="POST" action="{{ route('practitioner.onboarding.documents.destroy', $doc) }}" onsubmit="return confirm('Remove this file?')" hidden>@csrf @method('DELETE')</form>
+@endforeach
 @break
 
 {{-- ───────── Step 5: review ───────── --}}

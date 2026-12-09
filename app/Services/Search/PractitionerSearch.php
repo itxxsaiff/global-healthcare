@@ -71,6 +71,12 @@ class PractitionerSearch
 
         if ($f['city']) {
             $query->where('city_id', $f['city']->id);
+        } elseif ($f['city_name'] !== '') {
+            // "Other city" typed by the patient: match doctors who typed the same city by hand.
+            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $f['city_name']).'%';
+            $query->where(fn (Builder $q) => $q
+                ->where('city_other', 'like', $like)
+                ->orWhereHas('city', fn ($c) => $c->where('name', 'like', $like)));
         }
 
         if ($f['currency']) {
@@ -112,7 +118,11 @@ class PractitionerSearch
         $query->where(function (Builder $q) use ($like, $specialtyIds, $conditionIds) {
             $q->whereHas('user', fn ($u) => $u->where('name', 'like', $like))
                 ->orWhere('headline', 'like', $like)
-                ->orWhere('qualifications', 'like', $like);
+                ->orWhere('qualifications', 'like', $like)
+                ->orWhere('other_specialties', 'like', $like)
+                ->orWhere('other_conditions', 'like', $like)
+                ->orWhere('city_other', 'like', $like)
+                ->orWhereHas('city', fn ($c) => $c->where('name', 'like', $like));
 
             if ($specialtyIds->isNotEmpty()) {
                 $q->orWhereIn('primary_specialty_id', $specialtyIds)
@@ -139,7 +149,8 @@ class PractitionerSearch
         $country = $fixed['country'] ?? (filled($input['country'] ?? null)
             ? Country::query()->where('iso2', strtoupper((string) $input['country']))->first() : null);
 
-        $city = $fixed['city'] ?? (filled($input['city'] ?? null)
+        $otherCity = ! isset($fixed['city']) && ($input['city'] ?? null) === 'other';
+        $city = $fixed['city'] ?? (filled($input['city'] ?? null) && ! $otherCity
             ? City::query()->where('slug', $input['city'])->when($country, fn ($q) => $q->where('country_id', $country->id))->first() : null);
 
         $currency = strtoupper((string) ($input['currency'] ?? ''));
@@ -159,6 +170,7 @@ class PractitionerSearch
             'tags' => array_values(array_filter((array) ($input['tags'] ?? []), fn ($t) => is_string($t) && preg_match('/^[a-z0-9-]+$/', $t))),
             'country' => $country,
             'city' => $city,
+            'city_name' => $otherCity ? Str::limit(Str::squish((string) ($input['city_name'] ?? '')), 80, '') : '',
             'currency' => $currency ?: null,
             'fee_min' => $currency ? $toInt($input['fee_min'] ?? null) : null,
             'fee_max' => $currency ? $toInt($input['fee_max'] ?? null) : null,

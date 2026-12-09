@@ -12,6 +12,7 @@ use App\Services\Verification\VerificationService;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Password;
 use Illuminate\View\View;
 
 class VerificationController extends Controller
@@ -65,6 +66,17 @@ class VerificationController extends Controller
     }
 
     /** Admin has confirmed the address another way (e.g. phone or WhatsApp). */
+    /** Doctor can't log in: email them a link to choose a new password. */
+    public function sendPasswordReset(PractitionerProfile $profile): RedirectResponse
+    {
+        $status = Password::sendResetLink(['email' => $profile->user->email]);
+        AuditLog::record('user.password_reset_sent_by_admin', $profile->user);
+
+        return back()->with($status === Password::RESET_LINK_SENT ? 'success' : 'error', $status === Password::RESET_LINK_SENT
+            ? "Password reset link sent to {$profile->user->email}. It works for 60 minutes."
+            : 'A link was sent a moment ago. Please wait a minute before sending another.');
+    }
+
     public function markEmailVerified(Request $request, PractitionerProfile $profile): RedirectResponse
     {
         $user = $profile->user;

@@ -69,7 +69,9 @@
                 <h2 class="h4 mb-3">Areas of focus</h2>
                 <div class="d-flex flex-wrap gap-2">
                     @foreach ($profile->subSpecialties as $s)<span class="chip chip-lg">{{ $s->name }}</span>@endforeach
+                    @foreach ($profile->otherSpecialtyList() as $name)<span class="chip chip-lg">{{ $name }}</span>@endforeach
                     @foreach ($profile->conditions as $c)<a href="{{ route('conditions.show', $c) }}" class="chip chip-lg">{{ $c->name }}</a>@endforeach
+                    @foreach ($profile->otherConditionList() as $name)<span class="chip chip-lg">{{ $name }}</span>@endforeach
                     @foreach ($profile->approvedTags as $t)<span class="chip chip-lg"><x-icon name="tag" size="sm" /> {{ $t->name }}</span>@endforeach
                 </div>
             </section>

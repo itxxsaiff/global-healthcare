@@ -28,8 +28,11 @@
                     </td>
                     <td>{{ $p->primarySpecialty?->name ?? '—' }}</td>
                     <td>{{ $p->country?->name }}</td>
-                    @php $docs = $p->documents->pluck('type')->unique()->count(); @endphp
-                    <td><span class="status tone-{{ $docs === 3 ? 'success' : 'warning' }}">{{ $docs }} / 3 files</span></td>
+                    @php
+                        $required = \App\Enums\DocumentType::required();
+                        $docs = $p->documents->pluck('type')->unique()->filter(fn ($t) => $t->isRequired())->count();
+                    @endphp
+                    <td><span class="status tone-{{ $docs === count($required) ? 'success' : 'warning' }}">{{ $docs }} / {{ count($required) }} documents</span>@if ($p->documents->count() > $docs)<div class="small text-muted mt-1">{{ $p->documents->count() }} files</div>@endif</td>
                     <td class="small text-nowrap">{{ ($tab === 'pending' ? $p->submitted_at : $p->updated_at)?->diffForHumans() }}</td>
                     <td class="col-actions"><div class="actions">@if ($tab === 'pending')<x-act icon="shield-check-line" label="Review documents" tone="success" :href="route('admin.verifications.show', $p)" />@else<x-act icon="eye-line" label="View profile" :href="route('admin.verifications.show', $p)" />@endif</div></td>
                 </tr>

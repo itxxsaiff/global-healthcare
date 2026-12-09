@@ -39,8 +39,8 @@ return [
     'renewal_reminder_days' => [7, 3, 1],
 
     // Uploads (client document)
-    'headshot_max_kb' => 2048,
-    'document_max_kb' => 3072,
+    'headshot_max_kb' => 5120,
+    'document_max_kb' => 5120,
     'article_image_max_upload_kb' => 2048,  // stored output is compressed to ≤ 200 KB WebP
     'article_image_target_kb' => 200,
     'intro_video_max_mb' => 50,          // direct upload; a YouTube/Vimeo link has no size limit

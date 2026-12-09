@@ -12,6 +12,7 @@ use App\Http\Requests\Practitioner\DocumentsRequest;
 use App\Http\Requests\Practitioner\FocusRequest;
 use App\Models\Condition;
 use App\Models\Language;
+use App\Models\PractitionerDocument;
 use App\Models\PractitionerProfile;
 use App\Models\Specialty;
 use App\Models\Tag;
@@ -22,6 +23,7 @@ use App\Services\Verification\VerificationService;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -73,8 +75,12 @@ class OnboardingController extends Controller
             $profile->subSpecialties()->detach(); // sub-specialties belong to the old parent
         }
 
+        $otherCity = ($data['city_id'] ?? null) === 'other';
         $profile->fill([
-            ...collect($data)->except('fee')->all(),
+            ...collect($data)->except(['fee', 'title_other', 'city_other'])->all(),
+            'title' => ($data['title'] ?? null) === 'other' ? Str::squish($data['title_other']) : ($data['title'] ?? null),
+            'city_id' => $otherCity ? null : ($data['city_id'] ?? null),
+            'city_other' => $otherCity ? Str::squish($data['city_other']) : null,
             'fee_minor' => Money::toMinor($data['fee']),
         ])->save();
 
@@ -93,7 +99,12 @@ class OnboardingController extends Controller
         $profile->subSpecialties()->sync($data['sub_specialties'] ?? []);
         $profile->conditions()->sync($data['conditions'] ?? []);
         $profile->languages()->sync($data['languages']);
-        $profile->forceFill(['other_languages' => $data['other_languages'] ?? null])->save();
+        $list = fn (?string $text) => implode(', ', PractitionerProfile::splitList($text)) ?: null;
+        $profile->forceFill([
+            'other_languages' => $data['other_languages'] ?? null,
+            'other_specialties' => $list($data['other_specialties'] ?? null),
+            'other_conditions' => $list($data['other_conditions'] ?? null),
+        ])->save();
 
         // Custom certifications (e.g. EMDR, Art Therapy) go into the admin approval queue.
         $names = collect(explode(',', (string) ($data['custom_tags'] ?? '')))
@@ -126,15 +137,35 @@ class OnboardingController extends Controller
     {
         $profile = $this->profile($request);
 
+        $count = 0;
         foreach (DocumentType::cases() as $type) {
-            if ($request->hasFile($type->value)) {
-                $store->store($profile, $type, $request->file($type->value));
+            foreach (Arr::wrap($request->file($type->value)) as $file) {
+                $store->store($profile, $type, $file);
+                $count++;
             }
         }
 
         $this->verification->requireReverification($profile, 'documents');
 
-        return $this->next('documents', 'Documents uploaded securely.');
+        // Stay on this step until the required ones are in, so doctors can keep adding files.
+        $done = $this->checklist->for($profile->load('documents'))['documents']['done'];
+        $message = $count === 1 ? '1 file uploaded securely.' : "{$count} files uploaded securely.";
+
+        return $done
+            ? $this->next('documents', $message)
+            : redirect()->route('practitioner.onboarding.show', ['step' => 'documents'])->with('success', $message);
+    }
+
+    public function destroyDocument(Request $request, PractitionerDocument $document, DocumentStore $store): RedirectResponse
+    {
+        $profile = $this->profile($request);
+        abort_unless($document->practitioner_profile_id === $profile->id, 404);
+        abort_unless($profile->verification_status->isEditable(), 403);
+
+        $store->delete($document);
+        $this->verification->requireReverification($profile, 'documents');
+
+        return redirect()->route('practitioner.onboarding.show', ['step' => 'documents'])->with('success', 'File removed.');
     }
 
     public function submit(Request $request): RedirectResponse

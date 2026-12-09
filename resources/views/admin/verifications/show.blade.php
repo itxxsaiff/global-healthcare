@@ -9,8 +9,12 @@
     <div class="flex-grow-1">
         <h1 class="dash-title mb-1">{{ $profile->displayName() }}</h1>
         <div class="text-muted">{{ $profile->primarySpecialty?->name }} · {{ $profile->locationLabel() }} · {{ $profile->market->label() }} market</div>
-        <div class="small text-muted">{{ $profile->user->email }} · joined {{ $profile->user->created_at->format('j M Y') }}</div>
+        <div class="small text-muted">{{ $profile->user->email }} · joined {{ $profile->user->created_at->format('j M Y') }}@if ($profile->user->last_login_at) · last login {{ $profile->user->last_login_at->diffForHumans() }}@endif</div>
     </div>
+    <form method="POST" action="{{ route('admin.verifications.password.reset', $profile) }}" onsubmit="return confirm('Email this doctor a link to choose a new password?')">
+        @csrf
+        <button class="btn btn-paper btn-sm" title="For doctors who can't log in"><i class="ri-key-2-line" aria-hidden="true"></i> Send password reset link</button>
+    </form>
     <x-status :status="$status" />
 </div>
 
@@ -38,22 +42,29 @@
             <h2 class="h5 mb-3">Documents</h2>
             <div class="row g-3">
                 @foreach (\App\Enums\DocumentType::cases() as $type)
-                    @php $doc = $profile->documents->firstWhere('type', $type); @endphp
-                    <div class="col-md-4">
-                        <div class="border rounded-3 p-3 h-100 bg-white">
-                            <div class="small fw-bold mb-2">{{ $type->label() }}</div>
-                            @if ($doc)
-                                @if ($doc->isImage())
-                                    <a href="{{ route('documents.show', $doc) }}" target="_blank"><img src="{{ route('documents.show', $doc) }}" alt="{{ $type->label() }}" class="w-100 rounded-2 border mb-2" style="max-height:180px;object-fit:cover"></a>
-                                @else
-                                    <a href="{{ route('documents.show', $doc) }}" target="_blank" class="d-grid bg-paper rounded-2 border mb-2 text-decoration-none" style="height:120px;place-items:center"><span class="text-center"><x-icon name="file-text" size="lg" /><br><small>Open PDF</small></span></a>
-                                @endif
-                                <div class="small text-muted text-truncate">{{ $doc->original_name }}</div>
-                                <div class="small text-muted">{{ $doc->sizeLabel() }} · {{ $doc->created_at->format('j M Y') }}</div>
-                            @else
-                                <p class="small text-danger mb-0">Missing</p>
-                            @endif
-                        </div>
+                    @php $docs = $profile->documents->where('type', $type)->values(); @endphp
+                    @continue($docs->isEmpty() && ! $type->isRequired())
+                    <div class="col-12">
+                        <div class="small fw-bold mb-2">{{ $type->label() }} @if ($docs->count() > 1)<span class="text-muted fw-normal">· {{ $docs->count() }} files</span>@endif</div>
+                        @if ($docs->isEmpty())
+                            <p class="small text-danger mb-0">Missing</p>
+                        @else
+                            <div class="row g-3">
+                                @foreach ($docs as $doc)
+                                    <div class="col-sm-6 col-md-4">
+                                        <div class="border rounded-3 p-3 h-100 bg-white">
+                                            @if ($doc->isImage())
+                                                <a href="{{ route('documents.show', $doc) }}" target="_blank"><img src="{{ route('documents.show', $doc) }}" alt="{{ $type->label() }}" class="w-100 rounded-2 border mb-2" style="max-height:180px;object-fit:cover"></a>
+                                            @else
+                                                <a href="{{ route('documents.show', $doc) }}" target="_blank" class="d-grid bg-paper rounded-2 border mb-2 text-decoration-none" style="height:120px;place-items:center"><span class="text-center"><x-icon name="file-text" size="lg" /><br><small>Open PDF</small></span></a>
+                                            @endif
+                                            <div class="small text-muted text-truncate">{{ $doc->original_name }}</div>
+                                            <div class="small text-muted">{{ $doc->sizeLabel() }} · {{ $doc->created_at->format('j M Y') }}</div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
                 @endforeach
             </div>
@@ -70,6 +81,8 @@
                 <dt class="col-sm-4 text-muted">Gender</dt><dd class="col-sm-8">{{ $profile->gender?->label() }}</dd>
                 <dt class="col-sm-4 text-muted">Fee</dt><dd class="col-sm-8">{{ $profile->feeLabel() }} / {{ $profile->session_minutes }} min</dd>
                 <dt class="col-sm-4 text-muted">Sub-specialties</dt><dd class="col-sm-8">{{ $profile->subSpecialties->pluck('name')->implode(', ') ?: '—' }}</dd>
+                @if ($profile->other_specialties)<dt class="col-sm-4 text-muted">Other specialties</dt><dd class="col-sm-8">{{ $profile->other_specialties }}</dd>@endif
+                @if ($profile->other_conditions)<dt class="col-sm-4 text-muted">Other conditions</dt><dd class="col-sm-8">{{ $profile->other_conditions }}</dd>@endif
                 <dt class="col-sm-4 text-muted">Symptoms</dt><dd class="col-sm-8">{{ $profile->conditions->pluck('name')->implode(', ') ?: '—' }}</dd>
                 <dt class="col-sm-4 text-muted">Languages</dt><dd class="col-sm-8">{{ $profile->languages->pluck('name')->merge(array_filter([$profile->other_languages]))->implode(', ') }}</dd>
                 <dt class="col-sm-4 text-muted">Custom tags</dt><dd class="col-sm-8">{{ $profile->tags->map(fn ($t) => $t->name.' ('.$t->status->value.')')->implode(', ') ?: '—' }}</dd>

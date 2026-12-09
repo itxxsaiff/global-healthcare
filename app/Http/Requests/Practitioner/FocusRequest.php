@@ -24,12 +24,18 @@ class FocusRequest extends FormRequest
             'languages' => ['required', 'array', 'min:1'],
             'languages.*' => ['integer', Rule::exists('languages', 'id')],
             'other_languages' => ['nullable', 'string', 'max:120'],
+            'other_specialties' => ['nullable', 'string', 'max:300'],
+            'other_conditions' => ['nullable', 'string', 'max:300'],
             'custom_tags' => ['nullable', 'string', 'max:200'],
         ];
     }
 
     public function messages(): array
     {
-        return ['languages.required' => 'Choose at least one language you consult in.'];
+        return [
+            'languages.required' => 'Choose at least one language you consult in.',
+            'other_specialties.max' => 'Please keep other specialties under 300 characters.',
+            'other_conditions.max' => 'Please keep other conditions under 300 characters.',
+        ];
     }
 }

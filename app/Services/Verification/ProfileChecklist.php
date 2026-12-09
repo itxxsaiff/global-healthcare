@@ -21,8 +21,8 @@ class ProfileChecklist
             'details' => ['label' => 'Professional details & fee', 'step' => 'details', 'done' => filled($p->primary_specialty_id) && filled($p->qualifications) && filled($p->license_number) && filled($p->fee_minor)],
             'focus' => ['label' => 'Languages, sub-specialties & symptoms', 'step' => 'focus', 'done' => $p->languages()->exists() && ($p->subSpecialties()->exists() || $p->conditions()->exists())],
             'bio' => ['label' => 'Bio & headline (max 200 words)', 'step' => 'about', 'done' => filled($p->bio) && filled($p->headline)],
-            'photo' => ['label' => 'Professional headshot', 'step' => 'about', 'done' => filled($p->headshot_path)],
-            'documents' => ['label' => 'ID, degree and licence documents', 'step' => 'documents', 'done' => $hasDoc(DocumentType::GovernmentId) && $hasDoc(DocumentType::Degree) && $hasDoc(DocumentType::License)],
+            'photo' => ['label' => 'Profile picture', 'step' => 'about', 'done' => filled($p->headshot_path)],
+            'documents' => ['label' => 'ID, degree and licence documents', 'step' => 'documents', 'done' => collect(DocumentType::required())->every($hasDoc)],
         ];
     }
 

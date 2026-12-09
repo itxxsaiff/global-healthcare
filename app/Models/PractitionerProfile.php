@@ -23,14 +23,20 @@ class PractitionerProfile extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /** Titles offered in the dropdown; "Other" lets the doctor type their own (max 40 characters). */
+    public const TITLES = ['Dr.', 'Prof.', 'Psychologist', 'Clinical Psychologist', 'Mr.', 'Ms.', 'Mrs.'];
+
+    /** Up to this many files per document type (e.g. degree plus extra courses). */
+    public const MAX_FILES_PER_DOCUMENT = 5;
+
     /** Client doc: bio capped at 200 words. */
     public const BIO_MAX_WORDS = 200;
 
     protected $fillable = [
-        'slug', 'title', 'gender', 'country_id', 'city_id', 'timezone', 'market',
+        'slug', 'title', 'gender', 'country_id', 'city_id', 'city_other', 'timezone', 'market',
         'primary_specialty_id', 'headline', 'qualifications', 'license_number', 'licensing_body',
         'years_experience', 'fee_minor', 'fee_currency', 'session_minutes', 'bio',
-        'linkedin_url', 'intro_video_url', 'intro_video_path', 'intro_video_seconds', 'whatsapp_number', 'other_languages', 'headshot_path',
+        'linkedin_url', 'intro_video_url', 'intro_video_path', 'intro_video_seconds', 'whatsapp_number', 'other_languages', 'other_specialties', 'other_conditions', 'headshot_path',
     ];
 
     protected function casts(): array
@@ -178,7 +184,26 @@ class PractitionerProfile extends Model
 
     public function locationLabel(): string
     {
-        return collect([$this->city?->name, $this->country?->name])->filter()->implode(', ');
+        return collect([$this->city?->name ?? $this->city_other, $this->country?->name])->filter()->implode(', ');
+    }
+
+    /** "Other" specialties typed by the doctor, e.g. "Grief counselling, Couples therapy". */
+    public function otherSpecialtyList(): array
+    {
+        return self::splitList($this->other_specialties);
+    }
+
+    public function otherConditionList(): array
+    {
+        return self::splitList($this->other_conditions);
+    }
+
+    /** Comma-separated free text → clean, unique list. */
+    public static function splitList(?string $text): array
+    {
+        return collect(explode(',', (string) $text))
+            ->map(fn ($t) => trim(preg_replace('/\s+/', ' ', $t)))
+            ->filter()->unique(fn ($t) => mb_strtolower($t))->values()->all();
     }
 
     public const MAX_CLINICS = 3;

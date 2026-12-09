@@ -7,7 +7,6 @@ use App\Enums\VerificationStatus;
 use App\Models\AuditLog;
 use App\Models\Language;
 use App\Models\Membership;
-use App\Models\Plan;
 use App\Models\PractitionerProfile;
 use App\Models\Specialty;
 use App\Models\User;
@@ -115,8 +114,8 @@ class VerificationAndMembershipTest extends TestCase
         $profile = PractitionerProfile::factory()->create();
 
         $this->actingAs($profile->user)->post(route('practitioner.onboarding.documents'), [
-            'license' => UploadedFile::fake()->create('big.pdf', 3500, 'application/pdf'),
-        ])->assertSessionHasErrors(['license' => 'File size exceeds 3MB. Please upload a compressed document to ensure fast processing']);
+            'license' => [UploadedFile::fake()->create('big.pdf', 5500, 'application/pdf')],
+        ])->assertSessionHasErrors(['license.0' => 'File size exceeds 5MB. Please upload a compressed document to ensure fast processing']);
     }
 
     public function test_oversized_headshot_is_rejected(): void
@@ -126,7 +125,7 @@ class VerificationAndMembershipTest extends TestCase
         $this->actingAs($profile->user)->post(route('practitioner.onboarding.about'), [
             'headline' => 'A perfectly reasonable headline for the card.',
             'bio' => str_repeat('word ', 60),
-            'headshot' => UploadedFile::fake()->image('big.jpg', 800, 800)->size(2500),
+            'headshot' => UploadedFile::fake()->image('big.jpg', 800, 800)->size(5500),
         ])->assertSessionHasErrors('headshot');
     }
 

@@ -7,7 +7,6 @@ use App\Enums\ModerationStatus;
 use App\Models\PractitionerDocument;
 use App\Models\PractitionerProfile;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -19,7 +18,7 @@ class DocumentStore
 {
     public const DISK = 'local';
 
-    /** Stores the file and replaces any previous document of the same type. */
+    /** Adds a file. A doctor can keep several per type (PractitionerProfile::MAX_FILES_PER_DOCUMENT). */
     public function store(PractitionerProfile $profile, DocumentType $type, UploadedFile $file): PractitionerDocument
     {
         $ext = match ($file->getMimeType()) {
@@ -33,26 +32,21 @@ class DocumentStore
             Str::uuid().'.'.$ext,
         );
 
-        return DB::transaction(function () use ($profile, $type, $file, $path) {
-            $old = $profile->documents()->where('type', $type)->get();
+        return $profile->documents()->create([
+            'type' => $type,
+            'path' => $path,
+            'original_name' => Str::limit($file->getClientOriginalName(), 180, ''),
+            'mime' => $file->getMimeType(),
+            'size_bytes' => $file->getSize(),
+            'sha256' => hash_file('sha256', $file->getRealPath()),
+            'status' => ModerationStatus::Pending,
+        ]);
+    }
 
-            $doc = $profile->documents()->create([
-                'type' => $type,
-                'path' => $path,
-                'original_name' => Str::limit($file->getClientOriginalName(), 180, ''),
-                'mime' => $file->getMimeType(),
-                'size_bytes' => $file->getSize(),
-                'sha256' => hash_file('sha256', $file->getRealPath()),
-                'status' => ModerationStatus::Pending,
-            ]);
-
-            foreach ($old as $previous) {
-                Storage::disk(self::DISK)->delete($previous->path);
-                $previous->delete();
-            }
-
-            return $doc;
-        });
+    public function delete(PractitionerDocument $document): void
+    {
+        Storage::disk(self::DISK)->delete($document->path);
+        $document->delete();
     }
 
     public function response(PractitionerDocument $document)

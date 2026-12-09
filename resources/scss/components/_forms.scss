@@ -45,6 +45,16 @@
     &:hover { border-color: $forest; }
 }
 
+// Uploaded files inside an upload-box: name, status, remove.
+.doc-files {
+    display: grid; gap: .35rem;
+    li { display: flex; align-items: center; gap: .5rem; padding: .4rem .6rem; border-radius: .6rem; background: $paper; min-width: 0; }
+    .doc-name { flex: 1 1 auto; min-width: 0; display: flex; gap: .3rem; align-items: flex-start; overflow-wrap: anywhere; line-height: 1.35;
+        i, svg { flex-shrink: 0; margin-top: .1rem; } }
+    .status { flex-shrink: 0; }
+    .btn-link { line-height: 1; font-size: 1.1rem; text-decoration: none; }
+}
+
 // Quill editor, restyled to the palette
 .editor-shell {
     border: 1px solid $line-strong; border-radius: $radius; background: #fff; overflow: clip;

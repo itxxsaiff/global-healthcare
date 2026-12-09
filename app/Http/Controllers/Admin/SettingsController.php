@@ -36,7 +36,7 @@ class SettingsController extends Controller
         'max_open_requests_per_patient' => ['Max open requests per patient', 'Prevents slot-blocking.', ['required', 'integer', 'min:1', 'max:10']],
         'free_cancellation_hours' => ['Free cancellation (hours before)', 'Patients cancelling earlier than this get a full refund.', ['required', 'integer', 'min:0', 'max:168']],
         'membership_grace_days' => ['Grace period (days)', 'After a failed/expired paid plan, before hiding the profile.', ['required', 'integer', 'min:0', 'max:30']],
-        'document_max_kb' => ['Document upload limit (KB)', '3072 = 3 MB, 5120 = 5 MB.', ['required', 'integer', 'min:1024', 'max:10240']],
+        'document_max_kb' => ['Document upload limit (KB)', '5120 = 5 MB, 10240 = 10 MB. Check the server allows it (upload_max_filesize).', ['required', 'integer', 'min:1024', 'max:10240']],
     ];
 
     public function edit(): View
