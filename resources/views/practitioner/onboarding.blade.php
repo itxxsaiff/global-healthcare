@@ -306,16 +306,18 @@
             @php $photoMb = round(\App\Models\Setting::get('headshot_max_kb', 5120) / 1024); @endphp
             <span class="form-label d-block">Profile picture</span>
             <div class="upload-box">
+                @php $photoUrl = $profile->headshotUrl(); @endphp
                 <div class="mb-3 d-flex justify-content-center">
-                    @if ($profile->headshotUrl())
-                        <img id="headshot-preview" src="{{ $profile->headshotUrl() }}" alt="" width="160" height="160" class="rounded-4 object-fit-cover">
-                    @else
-                        <div hidden><img id="headshot-preview" alt="" width="160" height="160" class="rounded-4 object-fit-cover"></div>
-                        <x-avatar :profile="$profile" size="xl" />
-                    @endif
+                    <div class="photo-preview" data-photo-preview>
+                        <img id="headshot-preview" @if ($photoUrl) src="{{ $photoUrl }}" @else hidden @endif alt="" width="160" height="160" class="rounded-4 object-fit-cover">
+                        <div data-photo-fallback @if ($photoUrl) hidden @endif><x-avatar :profile="$profile" size="xl" /></div>
+                        @if ($editable)
+                            <button type="button" class="photo-clear" data-photo-clear title="Remove picture" aria-label="Remove picture" @unless ($photoUrl) hidden @endunless><i class="ri-close-line" aria-hidden="true"></i></button>
+                        @endif
+                    </div>
                 </div>
                 <input type="file" name="headshot" accept="image/jpeg,image/png,image/webp" class="form-control @error('headshot') is-invalid @enderror"
-                       data-max-kb="{{ \App\Models\Setting::get('headshot_max_kb', 5120) }}" data-max-message="File size exceeds {{ $photoMb }}MB. Please upload a smaller image." data-preview="#headshot-preview">
+                       data-max-kb="{{ \App\Models\Setting::get('headshot_max_kb', 5120) }}" data-max-message="File size exceeds {{ $photoMb }}MB. Please upload a smaller image." data-preview="#headshot-preview" @if ($profile->headshot_path && $editable) data-remove-form="remove-photo" @endif>
                 <div class="invalid-feedback js-file-error"></div>
                 <x-field-error name="headshot" />
                 @if ($profile->headshot_path && $editable)

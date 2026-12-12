@@ -294,4 +294,17 @@ class ClientFeedbackDec12Test extends TestCase
         $this->assertSame('JazzCash 0300 1111111', $p->payout_account);
         $this->assertSame('pk_free', $p->plan()->code);
     }
+
+    public function test_picked_files_and_profile_picture_have_remove_buttons(): void
+    {
+        $p = $this->readyDoctor();
+        $p->forceFill(['headshot_path' => 'headshots/me.webp'])->save();
+
+        $this->actingAs($p->user)->get(route('practitioner.onboarding.show', ['step' => 'documents']))->assertOk()
+            ->assertSee('name="government_id[]" multiple', false)->assertSee('data-max-files="4"', false)
+            ->assertSee('aria-label="Remove government_id.pdf"', false);
+
+        $this->actingAs($p->user)->get(route('practitioner.onboarding.show', ['step' => 'about']))->assertOk()
+            ->assertSee('data-photo-clear', false)->assertSee('data-remove-form="remove-photo"', false)->assertSee('id="remove-photo"', false);
+    }
 }
