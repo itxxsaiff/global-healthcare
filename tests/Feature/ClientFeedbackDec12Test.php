@@ -97,7 +97,7 @@ class ClientFeedbackDec12Test extends TestCase
         $p = $this->readyDoctor();
 
         // Free plan without an account: stays on the plan step and the box is flagged.
-        $this->choose($p, 'pk_free')->assertRedirect(route('practitioner.onboarding.show', ['step' => 'plan']));
+        $this->choose($p, 'pk_free')->assertRedirect(route('practitioner.onboarding.show', ['step' => 'plan']).'#payout');
         $p->refresh();
         $this->assertSame('pk_free', $p->selectedPlan->code, 'The click still records the plan');
         $this->assertSame('needed', $p->payoutIssue());
@@ -110,7 +110,7 @@ class ClientFeedbackDec12Test extends TestCase
         $this->assertTrue(app(ProfileChecklist::class)->for($p)['plan']['done']);
 
         // Switching to a paid plan with the account still filled: flagged as not needed.
-        $this->choose($p, 'pk_pro_1m', 'JazzCash 0300 1234567')->assertRedirect(route('practitioner.onboarding.show', ['step' => 'plan']));
+        $this->choose($p, 'pk_pro_1m', 'JazzCash 0300 1234567')->assertRedirect(route('practitioner.onboarding.show', ['step' => 'plan']).'#payout');
         $this->assertSame('not_needed', $p->fresh()->payoutIssue());
         $this->choose($p, 'pk_pro_1m', '')->assertRedirect(route('practitioner.onboarding.show', ['step' => 'review']));
         $this->assertNull($p->fresh()->payoutIssue());
