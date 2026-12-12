@@ -56,12 +56,12 @@
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="form-label" :for="'clinic-from-' + i">From</label>
-                        <input type="time" class="form-control" :class="err(i, 'from') && 'is-invalid'" :id="'clinic-from-' + i" :name="'clinics[' + i + '][from]'" x-model="row.from" step="300">
+                        <x-time-select ::class="err(i, 'from') && 'is-invalid'" ::id="'clinic-from-' + i" ::name="'clinics[' + i + '][from]'" x-model="row.from" />
                         <div class="invalid-feedback" x-text="err(i, 'from')"></div>
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="form-label" :for="'clinic-to-' + i">To</label>
-                        <input type="time" class="form-control" :class="err(i, 'to') && 'is-invalid'" :id="'clinic-to-' + i" :name="'clinics[' + i + '][to]'" x-model="row.to" step="300">
+                        <x-time-select ::class="err(i, 'to') && 'is-invalid'" ::id="'clinic-to-' + i" ::name="'clinics[' + i + '][to]'" x-model="row.to" />
                         <div class="invalid-feedback" x-text="err(i, 'to')"></div>
                     </div>
                 </div>

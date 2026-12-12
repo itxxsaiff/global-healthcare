@@ -143,7 +143,7 @@ class ClientFeedbackDec9Test extends TestCase
         $this->post(route('practitioner.onboarding.documents'), [
             'government_id' => [UploadedFile::fake()->image('cnic-front.jpg'), UploadedFile::fake()->image('cnic-back.jpg')],
             'license' => [UploadedFile::fake()->create('pmdc.pdf', 200, 'application/pdf')],
-        ])->assertSessionHasNoErrors()->assertRedirect(route('practitioner.onboarding.show', ['step' => 'review']));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('practitioner.onboarding.show', ['step' => 'plan']));
         $this->assertTrue(app(ProfileChecklist::class)->for($doctor->fresh())['documents']['done']);
 
         $this->actingAs(User::factory()->admin()->create())->get(route('admin.verifications.show', $doctor))->assertOk()

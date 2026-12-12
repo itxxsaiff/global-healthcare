@@ -23,6 +23,7 @@ class ProfileChecklist
             'bio' => ['label' => 'Bio & headline (max 200 words)', 'step' => 'about', 'done' => filled($p->bio) && filled($p->headline)],
             'photo' => ['label' => 'Profile picture', 'step' => 'about', 'done' => filled($p->headshot_path)],
             'documents' => ['label' => 'ID, degree and licence documents', 'step' => 'documents', 'done' => collect($p->requiredDocumentTypes())->every($hasDoc)],
+            'plan' => ['label' => 'Membership plan', 'step' => 'plan', 'done' => (filled($p->selected_plan_id) || $p->activeMembership()->exists()) && $p->payoutIssue() === null],
         ];
     }
 

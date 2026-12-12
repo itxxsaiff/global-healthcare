@@ -24,8 +24,19 @@
             <div class="col-lg-5">
                 @switch($status)
                     @case(\App\Enums\VerificationStatus::Pending)
+                        @php $chosen = $profile->effectivePlan(); @endphp
                         <h2 class="h4">We're checking your documents</h2>
-                        <p class="text-muted mb-0">Thanks for submitting. Our team usually verifies new practitioners within 1–2 working days. We'll email you as soon as it's done, and then you can choose a plan and go live.</p>
+                        <p class="text-muted">Your application has been submitted for document verification. Your profile will go live once verified, and we'll email you as soon as it's done.</p>
+                        @if ($chosen)
+                            <p class="small mb-0">Plan: <strong>{{ $chosen->name }}</strong>
+                                @if ($profile->activeMembership)
+                                    <span class="status tone-success ms-1">{{ $chosen->isFree() ? 'Active' : 'Paid' }}</span>
+                                @else
+                                    <span class="status tone-warning ms-1">Payment pending</span>
+                                    @if (Route::has('practitioner.membership.show'))<a href="{{ route('practitioner.membership.show') }}" class="ms-1">Complete payment</a>@endif
+                                @endif
+                            </p>
+                        @endif
                         @break
                     @case(\App\Enums\VerificationStatus::Rejected)
                         <h2 class="h4">A few changes needed</h2>
@@ -33,9 +44,9 @@
                         @if (Route::has('practitioner.onboarding.show'))<a href="{{ route('practitioner.onboarding.show') }}" class="btn btn-primary">Update and resubmit</a>@endif
                         @break
                     @case(\App\Enums\VerificationStatus::Approved)
-                        <h2 class="h4">You're verified. Choose a plan to go live</h2>
-                        <p class="text-muted">Pick the plan that suits you. Your profile becomes public as soon as it's active.</p>
-                        @if (Route::has('practitioner.membership.show'))<a href="{{ route('practitioner.membership.show') }}" class="btn btn-primary">Choose a plan</a>@endif
+                        <h2 class="h4">You're verified. One step left to go live</h2>
+                        <p class="text-muted">{{ $profile->selectedPlan && ! $profile->selectedPlan->isFree() ? 'Complete the payment for your '.$profile->selectedPlan->name.' plan and your profile goes public straight away.' : 'Choose your plan and your profile goes public as soon as it\'s active.' }}</p>
+                        @if (Route::has('practitioner.membership.show'))<a href="{{ route('practitioner.membership.show') }}" class="btn btn-primary">{{ $profile->selectedPlan && ! $profile->selectedPlan->isFree() ? 'Complete payment' : 'Choose a plan' }}</a>@endif
                         @break
                     @default
                         <h2 class="h4">Complete your profile</h2>

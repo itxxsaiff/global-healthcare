@@ -23,7 +23,7 @@ class MembershipController extends Controller
             'profile' => $profile,
             'current' => $profile->activeMembership,
             'plans' => $this->memberships->plansFor($profile),
-            'unlocked' => $profile->verification_status === VerificationStatus::Approved,
+            'unlocked' => in_array($profile->verification_status, [VerificationStatus::Approved, VerificationStatus::Pending], true),
         ]);
     }
 
@@ -36,7 +36,9 @@ class MembershipController extends Controller
         $checkout = $this->memberships->choose($profile, $plan);
 
         if (! $checkout) {
-            return redirect()->route('practitioner.membership.show')->with('success', "You're on the {$plan->name} plan and your profile is live.");
+            return redirect()->route('practitioner.membership.show')->with('success', $profile->verification_status === VerificationStatus::Approved
+                ? "You're on the {$plan->name} plan and your profile is live."
+                : "You're on the {$plan->name} plan. Your profile will go live once your documents are verified.");
         }
 
         return $checkout->redirectUrl ? redirect()->away($checkout->redirectUrl) : view('payments.redirect', ['checkout' => $checkout]);

@@ -143,3 +143,16 @@
 
 // Admin decision panel: "Not approve" sits apart from Approve.
 .decision-reject { padding-top: 1.25rem; border-top: 1px dashed $line-strong; }
+
+// Wizard step "Choose your plan".
+.plan-pick {
+    display: flex; flex-direction: column; padding: 1.1rem 1.2rem; border: 1px solid $line; border-radius: $radius; background: #fff;
+    transition: border-color .15s ease, box-shadow .15s ease;
+    &.is-selected { border: 2px solid $forest; box-shadow: 0 0 0 4px rgba($forest, .08); }
+}
+.payout-alert, .payout-alert:focus { border-color: $danger; background: #FDF3F1; box-shadow: 0 0 0 3px rgba($danger, .12); }
+.payout-msg { margin-top: .4rem; font-size: .85rem; font-weight: 600; color: $danger; display: flex; gap: .35rem; align-items: center; }
+.plan-summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1rem; border-radius: .8rem; background: $paper; }
+
+// Online hours shown back to the practitioner / on the public profile.
+.hours-chip { display: inline-flex; gap: .35rem; align-items: baseline; padding: .3rem .7rem; margin: 0 .3rem .3rem 0; border-radius: 999px; background: $paper; font-size: .85rem; }

@@ -36,7 +36,7 @@ class PractitionerProfile extends Model
     protected $fillable = [
         'slug', 'title', 'gender', 'country_id', 'city_id', 'city_other', 'timezone', 'market',
         'primary_specialty_id', 'headline', 'qualifications', 'license_number', 'licensing_body',
-        'years_experience', 'fee_minor', 'fee_currency', 'session_minutes', 'bio',
+        'years_experience', 'fee_minor', 'fee_currency', 'second_fee_minor', 'session_minutes', 'bio',
         'linkedin_url', 'intro_video_url', 'intro_video_path', 'intro_video_seconds', 'whatsapp_number', 'other_languages', 'other_specialties', 'other_conditions', 'headshot_path',
     ];
 
@@ -52,6 +52,7 @@ class PractitionerProfile extends Model
             'is_featured' => 'boolean',
             'rating_avg' => 'float',
             'clinics' => 'array',
+            'payout_account' => 'encrypted',
         ];
     }
 
@@ -252,7 +253,7 @@ class PractitionerProfile extends Model
 
     public static function timeLabel(?string $from, ?string $to): string
     {
-        $fmt = fn (?string $t) => $t ? Carbon::createFromFormat('H:i', $t)->format('g:i a') : null;
+        $fmt = fn (?string $t) => $t ? Carbon::createFromFormat('H:i', $t)->format('g:i A') : null;
 
         return collect([$fmt($from), $fmt($to)])->filter()->implode(' – ');
     }
@@ -260,6 +261,105 @@ class PractitionerProfile extends Model
     public function plan(): ?Plan
     {
         return $this->activeMembership?->plan;
+    }
+
+    /** The plan chosen in the profile wizard before submitting (step "Choose your plan"). */
+    public function selectedPlan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class, 'selected_plan_id');
+    }
+
+    /** A paid plan that is already running can't be swapped in the wizard (money was taken). */
+    public function hasPaidPlanRunning(): bool
+    {
+        $plan = $this->plan();
+
+        return $plan !== null && ! $plan->isFree();
+    }
+
+    /** The plan that counts: a running paid plan, else the one picked in the wizard, else the running one. */
+    public function effectivePlan(): ?Plan
+    {
+        return $this->hasPaidPlanRunning() ? $this->plan() : ($this->selectedPlan ?? $this->plan());
+    }
+
+    /**
+     * Payout account rule for Pakistani practitioners (client, 12 Dec 2026):
+     * the free plan needs an account for commission payouts; paid plans must not have one.
+     * Overseas practitioners: optional, never flagged.
+     *
+     * @return 'needed'|'not_needed'|null
+     */
+    public function payoutIssue(?Plan $plan = null): ?string
+    {
+        $plan ??= $this->effectivePlan();
+        if (! $plan || $this->market !== Market::Pk) {
+            return null;
+        }
+        $hasAccount = filled($this->payout_account);
+
+        return match (true) {
+            $plan->isFree() && ! $hasAccount => 'needed',
+            ! $plan->isFree() && $hasAccount => 'not_needed',
+            default => null,
+        };
+    }
+
+    // ── Fees ───────────────────────────────────────────────────────
+
+    /** The optional second fee is in the other currency: USD for PKR doctors, PKR for USD doctors. */
+    public function secondCurrency(): string
+    {
+        return $this->fee_currency === 'PKR' ? 'USD' : 'PKR';
+    }
+
+    public function secondFeeLabel(): ?string
+    {
+        return $this->second_fee_minor ? Money::format($this->second_fee_minor, $this->secondCurrency()) : null;
+    }
+
+    /** Which currency a patient pays in: patients in Pakistan pay PKR, everyone else USD. */
+    public static function currencyForPatient(?User $patient): ?string
+    {
+        $iso = $patient?->patientProfile?->country?->iso2;
+
+        return $iso ? ($iso === 'PK' ? 'PKR' : 'USD') : null;
+    }
+
+    /**
+     * Fee (minor units) and currency for this patient: the second fee when the patient is in the
+     * other currency and the practitioner has set one, otherwise the normal fee.
+     *
+     * @return array{0: int, 1: string}
+     */
+    public function feeFor(?User $patient): array
+    {
+        $currency = self::currencyForPatient($patient);
+        if ($currency && $currency !== $this->fee_currency && $this->second_fee_minor) {
+            return [(int) $this->second_fee_minor, $currency];
+        }
+
+        return [(int) $this->fee_minor, (string) $this->fee_currency];
+    }
+
+    public function feeLabelFor(?User $patient): string
+    {
+        [$minor, $currency] = $this->feeFor($patient);
+
+        return Money::format($minor, $currency);
+    }
+
+    /** Readable online consultation hours from the weekly schedule, e.g. ["Mon – Fri", "5:00 pm – 8:00 pm"] rows. */
+    public function onlineHours(): array
+    {
+        $rules = $this->relationLoaded('availabilityRules') ? $this->availabilityRules : $this->availabilityRules()->get();
+
+        // Group days that share the same window(s); weekday 0 = Sunday in the schedule, 7 in clinic labels.
+        return $rules->groupBy('weekday')
+            ->map(fn ($g) => $g->sortBy('start_time')->map(fn ($r) => self::timeLabel(substr($r->start_time, 0, 5), substr($r->end_time, 0, 5)))->implode(', '))
+            ->groupBy(fn ($time) => $time, true)
+            ->map(fn ($days, $time) => ['days' => self::daysLabel($days->keys()->map(fn ($d) => $d === 0 ? 7 : $d)->all()), 'time' => $time])
+            ->values()->all();
     }
 
     /** LinkedIn shows only on paid plans (client doc). */

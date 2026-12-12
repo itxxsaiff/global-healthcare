@@ -79,7 +79,7 @@
                 <dt class="col-sm-4 text-muted">Qualifications</dt><dd class="col-sm-8">{{ $profile->qualifications ?? '—' }}</dd>
                 <dt class="col-sm-4 text-muted">Experience</dt><dd class="col-sm-8">{{ $profile->years_experience }} years</dd>
                 <dt class="col-sm-4 text-muted">Gender</dt><dd class="col-sm-8">{{ $profile->gender?->label() }}</dd>
-                <dt class="col-sm-4 text-muted">Fee</dt><dd class="col-sm-8">{{ $profile->feeLabel() }} / {{ $profile->session_minutes }} min</dd>
+                <dt class="col-sm-4 text-muted">Fee</dt><dd class="col-sm-8">{{ $profile->feeLabel() }} / {{ $profile->session_minutes }} min @if ($profile->secondFeeLabel())<span class="text-muted">· {{ $profile->secondFeeLabel() }} {{ $profile->secondCurrency() === 'USD' ? 'outside Pakistan' : 'in Pakistan' }}</span>@endif</dd>
                 <dt class="col-sm-4 text-muted">Sub-specialties</dt><dd class="col-sm-8">{{ $profile->subSpecialties->pluck('name')->implode(', ') ?: '—' }}</dd>
                 @if ($profile->other_specialties)<dt class="col-sm-4 text-muted">Other specialties</dt><dd class="col-sm-8">{{ $profile->other_specialties }}</dd>@endif
                 @if ($profile->other_conditions)<dt class="col-sm-4 text-muted">Other conditions</dt><dd class="col-sm-8">{{ $profile->other_conditions }}</dd>@endif
@@ -124,7 +124,8 @@
                 <p class="small text-muted">Open each document above, then choose one:</p>
                 <form method="POST" action="{{ route('admin.verifications.approve', $profile) }}" class="mb-4" onsubmit="return confirm('Approve this practitioner?')">
                     @csrf
-                    <button class="btn btn-primary w-100"><x-icon name="badge-check" /> Approve & unlock plans</button>
+                    <button class="btn btn-primary w-100"><x-icon name="badge-check" /> Approve</button>
+                    <p class="small text-muted mt-2 mb-0">{{ $profile->activeMembership || $profile->effectivePlan()?->isFree() ? 'The profile goes live straight away with the chosen plan.' : 'The plan isn\'t paid yet, so the profile goes live once it is (or once you activate it below).' }}</p>
                 </form>
                 <form method="POST" action="{{ route('admin.verifications.reject', $profile) }}" class="decision-reject">
                     @csrf
@@ -152,6 +153,43 @@
                 <p class="small text-muted mb-0">{{ $profile->user->firstName() }} hasn't submitted the profile yet. The checklist below shows what's still missing.</p>
             @endif
             <x-field-error name="profile" />
+        </div>
+
+        @php $plan = $profile->effectivePlan(); $running = $profile->activeMembership; @endphp
+        <div class="card-soft p-4 mb-4">
+            <h2 class="h6 mb-2">Plan & payout</h2>
+            <dl class="row small mb-0">
+                <dt class="col-5 text-muted">Chosen plan</dt>
+                <dd class="col-7">{{ $plan ? $plan->name.' · '.$plan->priceLabel().($plan->isFree() ? '' : $plan->interval->shortLabel()) : 'Not chosen yet' }}</dd>
+                <dt class="col-5 text-muted">Status</dt>
+                <dd class="col-7">
+                    @if ($running)
+                        <span class="status tone-success">Active</span>
+                        <span class="text-muted d-block mt-1">{{ $running->plan->name }}{{ $running->ends_at ? ', until '.$running->ends_at->format('j M Y') : '' }}{{ $running->gateway === 'manual' ? ' (activated by admin)' : '' }}</span>
+                    @elseif ($plan && ! $plan->isFree())
+                        <span class="status tone-warning">Not paid</span>
+                    @elseif ($plan)
+                        <span class="status tone-info">Starts on approval</span>
+                    @else
+                        —
+                    @endif
+                </dd>
+                <dt class="col-5 text-muted">Payout account</dt>
+                <dd class="col-7" style="white-space: pre-line">{{ $profile->payout_account ?: '—' }}</dd>
+            </dl>
+            @if ($profile->payoutIssue() === 'needed')<p class="small text-danger mt-2 mb-0">Free plan without a payout account.</p>@endif
+            @if ($plans->isNotEmpty() && $status !== \App\Enums\VerificationStatus::Draft)
+                <form method="POST" action="{{ route('admin.verifications.plan.activate', $profile) }}" class="mt-3 pt-3 border-top" onsubmit="return confirm('Activate this plan? Use this when the practitioner paid outside the website.')">
+                    @csrf
+                    <label class="form-label small" for="plan_id">Activate a plan (paid outside the website)</label>
+                    <div class="d-flex gap-2">
+                        <select id="plan_id" name="plan_id" class="form-select form-select-sm">
+                            @foreach ($plans as $p)<option value="{{ $p->id }}" @selected($plan?->id === $p->id)>{{ $p->name }} · {{ $p->priceLabel() }}</option>@endforeach
+                        </select>
+                        <button class="btn btn-paper btn-sm text-nowrap">Activate</button>
+                    </div>
+                </form>
+            @endif
         </div>
 
         <div class="card-soft p-4 mb-4">

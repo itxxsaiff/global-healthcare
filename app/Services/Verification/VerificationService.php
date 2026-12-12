@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\PractitionerApproved;
 use App\Notifications\PractitionerRejected;
 use App\Notifications\PractitionerSubmitted;
+use App\Services\Membership\MembershipService;
 use App\Services\Membership\VisibilityService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -49,6 +50,7 @@ class VerificationService
     public function approve(PractitionerProfile $profile, User $admin): void
     {
         $this->assertStatus($profile, [VerificationStatus::Pending]);
+        $reverified = $profile->verified_at !== null;
 
         DB::transaction(function () use ($profile, $admin) {
             $profile->forceFill([
@@ -68,8 +70,15 @@ class VerificationService
             AuditLog::record('practitioner.approved', $profile);
         });
 
-        $this->visibility->refresh($profile);
-        $profile->user->notify(new PractitionerApproved($profile));
+        // Free plan chosen at submit but not recorded yet (older applications): activate it now.
+        $selected = $profile->selectedPlan;
+        if ($selected?->isFree() && ! $profile->activeMembership()->exists()) {
+            app(MembershipService::class)->activateFree($profile, $selected, notify: false);
+        }
+
+        // Goes public now if the plan is active (free, or paid at submit); otherwise after payment.
+        $live = $this->visibility->refresh($profile->fresh());
+        $profile->user->notify(new PractitionerApproved($profile, live: $live, reverified: $reverified));
     }
 
     public function reject(PractitionerProfile $profile, User $admin, string $reason): void

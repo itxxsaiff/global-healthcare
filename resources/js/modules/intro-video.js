@@ -2,8 +2,9 @@
 // Checks size and length in the browser before uploading (the server checks again),
 // then uploads with a progress bar so a 30 MB file doesn't look frozen.
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('introVideo', ({ source = 'link', maxMb = 50, maxSeconds = 120 } = {}) => ({
+    window.Alpine.data('introVideo', ({ source = 'link', maxMb = 50, maxSeconds = 120, savedUrl = '', aboutForm = null } = {}) => ({
         source,
+        savedUrl,
         file: null,
         fileInfo: '',
         previewUrl: null,
@@ -60,6 +61,23 @@ document.addEventListener('alpine:init', () => {
             return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
         },
 
+        // "Save and continue" on the bio form also saves a video that was added but not saved yet.
+        init() {
+            const about = aboutForm && document.getElementById(aboutForm);
+            if (!about) return;
+            about.addEventListener('submit', (event) => {
+                if (!this.pending() || this.uploading) return;
+                event.preventDefault();
+                this.send(this.$el, () => about.submit(), true);
+            });
+        },
+
+        pending() {
+            if (this.source === 'upload') return !!this.file;
+            const url = (this.$el.querySelector('[name="intro_video_url"]')?.value || '').trim();
+            return url !== '' && url !== this.savedUrl;
+        },
+
         submit(event) {
             if (this.source !== 'upload') return; // links post normally
             event.preventDefault();
@@ -67,8 +85,10 @@ document.addEventListener('alpine:init', () => {
                 this.error = 'Please choose a video file.';
                 return;
             }
+            this.send(event.target, (body) => window.location.assign(body.redirect));
+        },
 
-            const form = event.target;
+        send(form, onSaved, fromAbout = false) {
             const data = new FormData(form);
             const xhr = new XMLHttpRequest();
             xhr.open('POST', form.action);
@@ -86,18 +106,24 @@ document.addEventListener('alpine:init', () => {
                 let body = {};
                 try { body = JSON.parse(xhr.responseText); } catch { /* non-JSON error page */ }
                 if (xhr.status >= 200 && xhr.status < 300 && body.redirect) {
-                    window.location.assign(body.redirect);
+                    onSaved(body);
                     return;
                 }
                 this.uploading = false;
                 const first = body.errors ? Object.values(body.errors)[0]?.[0] : null;
-                this.error = first || body.message || 'The upload failed. Please check your connection and try again.';
+                this.fail((first || body.message || 'The video could not be saved. Please check your connection and try again.')
+                    + (fromAbout ? ' Your bio was not saved yet: fix the video (or clear it) and press Save and continue again.' : ''));
             };
             xhr.onerror = () => {
                 this.uploading = false;
-                this.error = 'The upload failed. Please check your connection and try again.';
+                this.fail('The upload failed. Please check your connection and try again.');
             };
             xhr.send(data);
+        },
+
+        fail(message) {
+            this.error = message;
+            this.$el.closest('section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         },
     }));
 });

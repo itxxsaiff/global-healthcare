@@ -25,7 +25,7 @@ class ClinicsTest extends TestCase
 
         $this->get(route('practitioners.show', $doctor->slug))->assertOk()
             ->assertSee('In-clinic')->assertSee('Ayaz Memorial Hospital')->assertSee('Rawalpindi')
-            ->assertSee('Mon – Fri')->assertSee('5:30 pm – 8:00 pm');
+            ->assertSee('Mon – Fri')->assertSee('5:30 PM – 8:00 PM');
 
         $this->actingAs(User::factory()->admin()->create())->get(route('admin.verifications.show', $doctor))->assertOk()->assertSee('Ayaz Memorial Hospital');
     }
@@ -67,7 +67,7 @@ class ClinicsTest extends TestCase
         $this->assertSame('Mon, Wed, Fri', PractitionerProfile::daysLabel([1, 3, 5]));
         $this->assertSame('Mon – Wed, Sat, Sun', PractitionerProfile::daysLabel([1, 2, 3, 6, 7]));
         $this->assertSame('Every day', PractitionerProfile::daysLabel(range(1, 7)));
-        $this->assertSame('9:00 am – 1:30 pm', PractitionerProfile::timeLabel('09:00', '13:30'));
+        $this->assertSame('9:00 AM – 1:30 PM', PractitionerProfile::timeLabel('09:00', '13:30'));
     }
 
     public function test_patients_cannot_edit_clinics(): void

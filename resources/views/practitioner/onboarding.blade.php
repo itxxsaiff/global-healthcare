@@ -4,7 +4,7 @@
 @php
     $status = $profile->verification_status;
     $stepKeys = array_keys($steps);
-    $stepDone = ['details' => $checklist['details']['done'], 'focus' => $checklist['focus']['done'], 'about' => $checklist['bio']['done'] && $checklist['photo']['done'], 'documents' => $checklist['documents']['done'], 'review' => false];
+    $stepDone = ['details' => $checklist['details']['done'], 'focus' => $checklist['focus']['done'], 'about' => $checklist['bio']['done'] && $checklist['photo']['done'], 'documents' => $checklist['documents']['done'], 'plan' => $checklist['plan']['done'], 'review' => false];
     $docMb = round(\App\Models\Setting::get('document_max_kb', 5120) / 1024);
 @endphp
 @section('content')
@@ -157,7 +157,17 @@
             </div>
             <x-field-error name="fee" />
         </div>
+        @php $second = $profile->secondCurrency(); @endphp
         <div class="col-md-6">
+            <label class="form-label" for="second_fee">{{ $second === 'USD' ? 'Fee for patients outside Pakistan (USD)' : 'Fee for patients in Pakistan (PKR)' }} <span class="text-muted fw-normal">(optional)</span></label>
+            <div class="input-group">
+                <span class="input-group-text">{{ $second === 'PKR' ? 'Rs' : '$' }}</span>
+                <input id="second_fee" type="number" min="1" step="1" name="second_fee" value="{{ old('second_fee', $profile->second_fee_minor ? $profile->second_fee_minor / 100 : '') }}" class="form-control @error('second_fee') is-invalid @enderror" placeholder="{{ $second === 'USD' ? 'e.g. 30' : 'e.g. 3000' }}">
+            </div>
+            <div class="form-hint">{{ $second === 'USD' ? 'Overseas patients see and pay this fee. Leave empty to use your PKR fee for everyone.' : 'Patients in Pakistan see and pay this fee. Leave empty to use your USD fee for everyone.' }}</div>
+            <x-field-error name="second_fee" />
+        </div>
+        <div class="col-12">
             <span class="form-label d-block">Session length</span>
             <div class="segmented">
                 @foreach ([20, 30, 45, 60] as $m)
@@ -184,6 +194,7 @@
     <div class="d-flex justify-content-end mt-4"><button class="btn btn-primary">Save and continue <x-icon name="arrow-right" /></button></div>
 </form>
 
+@include('practitioner.partials.online-hours')
 @include('practitioner.partials.clinics')
 @break
 
@@ -271,7 +282,7 @@
 
 {{-- ───────── Step 3: about ───────── --}}
 @case('about')
-<form method="POST" action="{{ route('practitioner.onboarding.about') }}" enctype="multipart/form-data" class="card-soft p-4">
+<form id="about-form" method="POST" action="{{ route('practitioner.onboarding.about') }}" enctype="multipart/form-data" class="card-soft p-4">
     @csrf
     <div class="row g-4">
         <div class="col-lg-8">
@@ -389,7 +400,89 @@
 @endforeach
 @break
 
-{{-- ───────── Step 5: review ───────── --}}
+{{-- ───────── Step 5: plan ───────── --}}
+@case('plan')
+@php
+    $isPk = $profile->market === \App\Enums\Market::Pk;
+    $current = $profile->effectivePlan();
+    $locked = $status === \App\Enums\VerificationStatus::Approved || $profile->hasPaidPlanRunning();
+    $freeIds = $plans->filter->isFree()->pluck('id')->values();
+@endphp
+<form method="POST" action="{{ route('practitioner.onboarding.plan') }}" class="plan-step"
+      x-data="{ plan: @js($current?->id), account: @js(old('payout_account', $profile->payout_account ?? '')), free: @js($freeIds), pk: @js($isPk),
+                get isFree() { return this.free.includes(this.plan) },
+                get issue() { if (!this.pk || !this.plan) return null; const has = this.account.trim() !== '';
+                              return this.isFree && !has ? 'needed' : (!this.isFree && has ? 'not_needed' : null) } }">
+    @csrf
+    <div class="card-soft p-4 mb-4">
+        <h2 class="h5 mb-1">{{ $locked ? 'Your plan' : 'Choose your plan' }}</h2>
+        <p class="small text-muted mb-0">
+            @if ($status === \App\Enums\VerificationStatus::Approved)
+                You're on the {{ $current?->name ?? 'no' }} plan. To change it, go to <a href="{{ route('practitioner.membership.show') }}">Membership</a>.
+            @elseif ($profile->hasPaidPlanRunning())
+                Your {{ $current->name }} plan is paid and active. It starts showing your profile once our team has verified your documents.
+            @elseif ($isPk)
+                Start free and pay a small commission per booking, or go Pro for direct patient contact with no commission. Paid plans are paid by card when you submit; your profile still goes live only after our team verifies your documents.
+            @else
+                Choose how long you'd like to be listed. You pay by card when you submit; your profile goes live only after our team verifies your documents.
+            @endif
+        </p>
+    </div>
+
+    <div class="row g-3 mb-4">
+        @foreach ($plans as $plan)
+            @php $isOn = $current?->id === $plan->id; @endphp
+            <div class="col-sm-6 col-xl-3">
+                <div class="plan-pick h-100 {{ $isOn ? 'is-selected' : '' }}">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <span class="fw-bold">{{ $plan->name }}</span>
+                        @if ($isOn)<span class="status tone-success">Selected</span>@endif
+                    </div>
+                    <div class="font-serif fs-3 fw-semibold my-1">{{ $plan->priceLabel() }}<span class="fs-6 text-muted fw-normal">{{ $plan->isFree() ? '' : $plan->interval->shortLabel() }}</span></div>
+                    @if ($plan->tagline)<p class="small text-muted mb-2">{{ $plan->tagline }}</p>@endif
+                    <ul class="list-unstyled small d-grid gap-1 mb-3">
+                        <li><x-icon name="check" class="text-forest" /> {{ $plan->commission_bps ? $plan->commissionPercent().'% commission per paid booking' : 'No commission' }}</li>
+                        <li><x-icon name="{{ $plan->direct_dealing ? 'check' : 'x' }}" class="{{ $plan->direct_dealing ? 'text-forest' : 'text-muted' }}" /> Your WhatsApp{{ $plan->shows_linkedin ? ' & LinkedIn' : '' }} on your profile</li>
+                        @if ($plan->market === \App\Enums\Market::Intl)<li><x-icon name="refresh" class="text-forest" /> Auto-renews, cancel anytime</li>@endif
+                    </ul>
+                    @unless ($locked)
+                        <button name="plan_id" value="{{ $plan->id }}" class="btn w-100 mt-auto {{ $isOn ? 'btn-paper' : ($plan->isFree() ? 'btn-paper' : 'btn-primary') }}" @click="plan = {{ $plan->id }}">
+                            {{ $isOn ? 'Selected' : ($plan->isFree() ? 'Choose free plan' : 'Choose '.$plan->name) }}
+                        </button>
+                    @endunless
+                </div>
+            </div>
+        @endforeach
+    </div>
+    <x-field-error name="plan_id" />
+
+    <div class="card-soft p-4" id="payout">
+        <label class="form-label" for="payout_account">
+            Payout account <span class="text-muted fw-normal">({{ $isPk ? 'JazzCash, EasyPaisa or bank' : 'optional' }})</span>
+        </label>
+        <textarea id="payout_account" name="payout_account" rows="3" maxlength="160" x-model="account"
+                  class="form-control" :class="issue && 'is-invalid payout-alert'"
+                  placeholder="{{ $isPk ? 'e.g. JazzCash 0300 1234567 (Ayesha Khan) or Meezan Bank, account title, IBAN' : 'e.g. bank name, account title and IBAN / SWIFT, or PayPal email' }}"></textarea>
+        @if ($isPk)
+            <div class="form-hint" x-show="!issue">Only for Free plan selectors. Commission-based earnings from bookings paid through Allbari are sent here. Only you and our team can see it.</div>
+            <div class="payout-msg" x-show="issue === 'needed'" x-cloak><x-icon name="info" size="sm" /> You chose the Free plan, so please add the account where we should send your earnings.</div>
+            <div class="payout-msg" x-show="issue === 'not_needed'" x-cloak><x-icon name="info" size="sm" /> Not needed on a paid plan: patients pay you directly. Please remove it.</div>
+        @else
+            <div class="form-hint">Where we send earnings from bookings paid through Allbari. You can add it later. Only you and our team can see it.</div>
+        @endif
+        <x-field-error name="payout_account" />
+        <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+            @if ($current)
+                <button name="plan_id" value="{{ $locked ? '' : $current->id }}" class="btn btn-primary">{{ $status === \App\Enums\VerificationStatus::Approved ? 'Save payout account' : 'Save and continue' }} <x-icon name="arrow-right" /></button>
+            @else
+                <span class="small text-muted align-self-center">Choose a plan above to continue.</span>
+            @endif
+        </div>
+    </div>
+</form>
+@break
+
+{{-- ───────── Step 6: review ───────── --}}
 @default
 <div class="row g-4">
     <div class="col-lg-7">
@@ -405,19 +498,41 @@
                 @endforeach
             </ul>
             @if (in_array($status, [\App\Enums\VerificationStatus::Draft, \App\Enums\VerificationStatus::Rejected], true))
-                @php $ready = collect($checklist)->every(fn ($i) => $i['done']); @endphp
+                @php
+                    $ready = collect($checklist)->every(fn ($i) => $i['done']);
+                    $chosen = $profile->effectivePlan();
+                    $payNow = $chosen && ! $chosen->isFree() && ! $profile->hasPaidPlanRunning();
+                @endphp
+                @if ($chosen)
+                    <div class="plan-summary mb-3">
+                        <div>
+                            <span class="small text-muted d-block">Your plan</span>
+                            <strong>{{ $chosen->name }}</strong> · {{ $chosen->priceLabel() }}{{ $chosen->isFree() ? '' : $chosen->interval->shortLabel() }}
+                            @if ($profile->hasPaidPlanRunning())<span class="status tone-success ms-1">Paid</span>@endif
+                        </div>
+                        <a href="{{ route('practitioner.onboarding.show', ['step' => 'plan']) }}" class="small">Change</a>
+                    </div>
+                    @if ($payNow)
+                        <p class="small text-muted">After you submit you'll go to the secure payment page. Your plan starts as soon as the payment goes through, and your profile goes live once our team has verified your documents.</p>
+                    @endif
+                @endif
                 <form method="POST" action="{{ route('practitioner.onboarding.submit') }}">
                     @csrf
                     <div class="form-check mb-3">
                         <input class="form-check-input" type="checkbox" id="confirm" required @disabled(! $ready)>
                         <label class="form-check-label small" for="confirm">I confirm the information and documents are genuine and that I hold a valid licence to practise.</label>
                     </div>
-                    <button class="btn btn-primary btn-lg" @disabled(! $ready)>Submit for verification</button>
-                    @unless ($ready)<p class="small text-muted mt-2 mb-0">Complete every item above to submit.</p>@endunless
+                    <button class="btn btn-primary btn-lg" @disabled(! $ready)>{{ $payNow ? 'Submit and pay '.$chosen->priceLabel() : 'Submit application' }}</button>
+                    @unless ($ready)<p class="small text-muted mt-2 mb-0">{{ $chosen ? 'Complete every item above to submit.' : 'Choose your plan first, then you can submit.' }}</p>@endunless
                     <x-field-error name="profile" />
                 </form>
             @else
-                <p class="mb-0 text-muted">Status: <x-status :status="$status" /></p>
+                <p class="mb-2 text-muted">Status: <x-status :status="$status" /></p>
+                @if ($chosen = $profile->effectivePlan())
+                    <p class="small text-muted mb-0">Plan: <strong class="text-body">{{ $chosen->name }}</strong>
+                        @if ($profile->activeMembership)<span class="status tone-success ms-1">Active</span>@elseif (! $chosen->isFree())<span class="status tone-warning ms-1">Not paid yet</span> <a href="{{ route('practitioner.membership.show') }}">Pay now</a>@endif
+                    </p>
+                @endif
             @endif
         </div>
     </div>

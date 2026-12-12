@@ -8,12 +8,15 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Client doc step 3: "system unlocks Membership Plans Page via automated email". */
+/**
+ * Sent when admin approves the documents. The plan was chosen (and paid) at submit, so
+ * the profile is usually live straight away; if a paid plan isn't paid yet, it says so.
+ */
 class PractitionerApproved extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public PractitionerProfile $profile) {}
+    public function __construct(public PractitionerProfile $profile, public bool $live = true, public bool $reverified = false) {}
 
     public function via(object $notifiable): array
     {
@@ -22,23 +25,32 @@ class PractitionerApproved extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $wasLive = $this->profile->is_public;
+        $mail = (new MailMessage)->greeting('Congratulations, '.$notifiable->firstName().'!');
 
-        return (new MailMessage)
-            ->subject($wasLive ? 'Your profile has been re-verified' : "You're verified. Choose a plan to go live")
-            ->greeting('Congratulations, '.$notifiable->firstName().'!')
+        if ($this->reverified) {
+            return $mail->subject('Your profile has been re-verified')
+                ->line('Our team has checked your changes and your profile is verified again.')
+                ->action('View your profile', route('practitioners.show', $this->profile));
+        }
+
+        if ($this->live) {
+            return $mail->subject("You're verified. Your profile is live")
+                ->line('Our team has checked your documents. Your profile is now public and patients can book you.')
+                ->line('Tip: keep your online hours up to date so patients see the right times.')
+                ->action('View your profile', route('practitioners.show', $this->profile));
+        }
+
+        return $mail->subject("You're verified. One step left to go live")
             ->line('Our team has checked your documents and your profile is verified.')
-            ->when(! $wasLive, fn ($m) => $m
-                ->line('Your membership plans are now unlocked. Pick the plan that suits your practice and your profile goes public straight away.')
-                ->action('Choose your plan', route('practitioner.membership.show')))
-            ->when($wasLive, fn ($m) => $m->action('View your profile', route('practitioners.show', $this->profile)));
+            ->line('Your plan payment has not been completed yet. As soon as your plan is active, your profile goes public.')
+            ->action('Complete your plan', route('practitioner.membership.show'));
     }
 
     public function toArray(object $notifiable): array
     {
         return [
-            'title' => 'You are verified. Choose a plan to go live.',
-            'url' => route('practitioner.membership.show'),
+            'title' => $this->reverified ? 'Your profile has been re-verified.' : ($this->live ? "You're verified. Your profile is live." : "You're verified. Complete your plan to go live."),
+            'url' => $this->live ? route('practitioners.show', $this->profile) : route('practitioner.membership.show'),
             'icon' => 'badge-check',
         ];
     }

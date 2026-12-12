@@ -38,7 +38,7 @@
 
         <div class="{{ $video ? 'col-lg-7' : 'col-12' }}">
             <form method="POST" action="{{ route('practitioner.video.update') }}" enctype="multipart/form-data"
-                  x-data="introVideo({ source: @js($startSource), maxMb: {{ $maxMb }}, maxSeconds: {{ $maxSeconds }} })" @submit="submit">
+                  x-data="introVideo({ source: @js($startSource), maxMb: {{ $maxMb }}, maxSeconds: {{ $maxSeconds }}, savedUrl: @js((string) $profile->intro_video_url), aboutForm: 'about-form' })" @submit="submit">
                 @csrf
                 <div class="small fw-semibold mb-2">{{ $video ? 'Replace it with' : 'Add a video' }}</div>
                 <div class="segmented mb-3">
@@ -79,8 +79,9 @@
 
                 <div class="alert alert-danger small py-2 mt-3 mb-0" x-show="error" x-text="error" x-cloak role="alert"></div>
 
-                <div class="d-flex justify-content-end mt-3">
-                    <button class="btn btn-primary" :disabled="uploading"><i class="ri-save-3-line"></i> <span x-text="uploading ? 'Uploading…' : 'Save video'">Save video</span></button>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                    <span class="small text-muted">Added a link or file? "Save and continue" above saves it too.</span>
+                    <button class="btn btn-primary ms-auto" :disabled="uploading"><i class="ri-save-3-line"></i> <span x-text="uploading ? 'Uploading…' : 'Save video'">Save video</span></button>
                 </div>
             </form>
         </div>

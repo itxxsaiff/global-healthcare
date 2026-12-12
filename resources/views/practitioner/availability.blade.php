@@ -25,9 +25,9 @@
                         <template x-if="days[{{ $d }}].length === 0"><div class="text-muted small pt-2">Unavailable</div></template>
                         <template x-for="(w, i) in days[{{ $d }}]" :key="i">
                             <div class="d-flex align-items-center gap-2 mb-2">
-                                <input type="time" step="900" class="form-control form-control-sm" style="max-width: 8.5rem" :name="'days[{{ $d }}][' + i + '][start]'" x-model="w.start" required>
+                                <x-time-select class="form-select-sm" style="max-width: 9rem" ::name="'days[{{ $d }}][' + i + '][start]'" x-model="w.start" required placeholder="From" />
                                 <span class="text-muted">to</span>
-                                <input type="time" step="900" class="form-control form-control-sm" style="max-width: 8.5rem" :name="'days[{{ $d }}][' + i + '][end]'" x-model="w.end" required>
+                                <x-time-select class="form-select-sm" style="max-width: 9rem" ::name="'days[{{ $d }}][' + i + '][end]'" x-model="w.end" required placeholder="To" />
                                 <button type="button" class="btn btn-sm btn-link text-muted" @click="days[{{ $d }}].splice(i, 1)" aria-label="Remove"><x-icon name="x" /></button>
                             </div>
                         </template>
@@ -51,8 +51,8 @@
                 </div>
                 <div class="row g-2 mb-2">
                     <div class="col-12"><input type="date" name="date" min="{{ now($profile->timezone)->toDateString() }}" class="form-control @error('date') is-invalid @enderror" required><x-field-error name="date" /></div>
-                    <div class="col-6" x-show="type === 'extra'" x-cloak><input type="time" step="900" name="start_time" class="form-control" :required="type === 'extra'"></div>
-                    <div class="col-6" x-show="type === 'extra'" x-cloak><input type="time" step="900" name="end_time" class="form-control" :required="type === 'extra'"><x-field-error name="end_time" /></div>
+                    <div class="col-6" x-show="type === 'extra'" x-cloak><x-time-select name="start_time" ::required="type === 'extra'" placeholder="From" /></div>
+                    <div class="col-6" x-show="type === 'extra'" x-cloak><x-time-select name="end_time" ::required="type === 'extra'" placeholder="To" /><x-field-error name="end_time" /></div>
                     <div class="col-12"><input name="note" maxlength="120" class="form-control" placeholder="Note (only you see this)"></div>
                 </div>
                 <button class="btn btn-paper w-100">Add</button>

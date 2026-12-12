@@ -47,7 +47,7 @@ class ClientFeedbackDec11Test extends TestCase
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get(route('admin.verifications.show', $doctor))->assertOk()
-            ->assertSee('Not approve, send back')->assertSee('Approve & unlock plans', false);
+            ->assertSee('Not approve, send back')->assertSee('Approve</button>', false);
         $this->actingAs($admin)->post(route('admin.verifications.reject', $doctor), ['reason' => 'The degree photo is not readable, please upload a clear scan.'])->assertRedirect();
         $this->assertSame(VerificationStatus::Rejected, $doctor->fresh()->verification_status);
 

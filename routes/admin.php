@@ -32,6 +32,7 @@ Route::controller(VerificationController::class)->prefix('verifications')->name(
     Route::post('/{profile}/email-code', 'resendEmailCode')->middleware('throttle:10,1')->name('email.resend');
     Route::post('/{profile}/email-verified', 'markEmailVerified')->name('email.verify');
     Route::delete('/{profile}', 'destroy')->name('destroy');
+    Route::post('/{profile}/plan', 'activatePlan')->name('plan.activate');
     Route::post('/{profile}/password-reset', 'sendPasswordReset')->middleware('throttle:10,1')->name('password.reset');
 });
 

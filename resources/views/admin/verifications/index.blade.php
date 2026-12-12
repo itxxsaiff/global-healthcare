@@ -16,7 +16,7 @@
 @else
     <div class="table-card table-responsive">
         <table class="table table-clean">
-            <thead><tr><th>Practitioner</th><th>Specialty</th><th>Country</th><th>Documents</th><th>{{ $tab === 'pending' ? 'Submitted' : 'Updated' }}</th><th class="col-actions">Actions</th></tr></thead>
+            <thead><tr><th>Practitioner</th><th>Specialty</th><th>Country</th><th>Plan</th><th>Documents</th><th>{{ $tab === 'pending' ? 'Submitted' : 'Updated' }}</th><th class="col-actions">Actions</th></tr></thead>
             <tbody>
             @foreach ($profiles as $p)
                 <tr>
@@ -33,6 +33,16 @@
                         @endif
                     </td>
                     <td>{{ $p->country?->name }}</td>
+                    <td class="small">
+                        @if ($plan = $p->effectivePlan())
+                            <div class="fw-semibold">{{ $plan->name }}</div>
+                            @if ($plan->isFree())<span class="status tone-info">Free</span>
+                            @elseif ($p->hasPaidPlanRunning())<span class="status tone-success">Paid</span>
+                            @else<span class="status tone-warning">Not paid</span>@endif
+                        @else
+                            <span class="text-muted">Not chosen</span>
+                        @endif
+                    </td>
                     @php
                         $required = $p->requiredDocumentTypes();
                         $docs = $p->documents->pluck('type')->unique()->filter(fn ($t) => in_array($t, $required, true))->count();

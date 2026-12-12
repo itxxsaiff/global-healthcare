@@ -5,9 +5,11 @@
 <h1 class="dash-title">Membership</h1>
 <p class="text-muted mb-4">{{ $profile->market === \App\Enums\Market::Pk ? 'Plans for practitioners based in Pakistan (PKR).' : 'Plans for practitioners outside Pakistan (USD, billed automatically).' }}</p>
 
-@unless ($unlocked)
-    <div class="alert alert-info">Plans unlock once your profile is verified. <a href="{{ route('practitioner.onboarding.show') }}">Check your profile status</a>.</div>
-@endunless
+@if (! $unlocked)
+    <div class="alert alert-info">Choose your plan in the last step of your profile, then submit it. <a href="{{ route('practitioner.onboarding.show', ['step' => 'plan']) }}">Go to the plan step</a>.</div>
+@elseif ($profile->verification_status === \App\Enums\VerificationStatus::Pending)
+    <div class="alert alert-light border small">Your documents are being verified. A plan you pay for now starts today, and your profile goes live as soon as you're verified.</div>
+@endif
 
 @if ($current)
     <div class="card-soft p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">

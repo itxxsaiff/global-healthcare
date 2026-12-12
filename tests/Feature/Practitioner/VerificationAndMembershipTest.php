@@ -7,6 +7,7 @@ use App\Enums\VerificationStatus;
 use App\Models\AuditLog;
 use App\Models\Language;
 use App\Models\Membership;
+use App\Models\Plan;
 use App\Models\PractitionerProfile;
 use App\Models\Specialty;
 use App\Models\User;
@@ -58,9 +59,15 @@ class VerificationAndMembershipTest extends TestCase
             'degree' => UploadedFile::fake()->image('degree.jpg')->size(800),
             'license' => UploadedFile::fake()->create('pmdc.pdf', 900, 'application/pdf'),
         ])->assertSessionHasNoErrors();
+
+        // Plan step (before submit since Dec 2026): Starter needs a payout account.
+        $this->actingAs($u)->post(route('practitioner.onboarding.plan'), [
+            'plan_id' => Plan::where('code', 'pk_free')->value('id'),
+            'payout_account' => 'JazzCash 0300 1234567',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('practitioner.onboarding.show', ['step' => 'review']));
     }
 
-    public function test_full_journey_register_onboard_submit_approve_choose_free_plan_go_live(): void
+    public function test_full_journey_register_onboard_choose_free_plan_submit_approve_go_live(): void
     {
         $admin = User::factory()->admin()->create();
         $profile = PractitionerProfile::factory()->create(['verification_status' => VerificationStatus::Draft]);
@@ -79,14 +86,14 @@ class VerificationAndMembershipTest extends TestCase
         $this->assertSame(VerificationStatus::Pending, $profile->fresh()->verification_status);
         Notification::assertSentTo($admin, PractitionerSubmitted::class);
 
+        $this->assertSame('pk_free', $profile->fresh()->activeMembership->plan->code);
+        $this->assertFalse($profile->fresh()->is_public, 'Hidden until the documents are verified');
+
         $this->actingAs($admin)->post(route('admin.verifications.approve', $profile))->assertRedirect();
         $profile->refresh();
         $this->assertSame(VerificationStatus::Approved, $profile->verification_status);
-        $this->assertFalse($profile->is_public, 'Hidden until a plan is chosen');
-        Notification::assertSentTo($profile->user, PractitionerApproved::class);
-
-        $this->actingAs($profile->user)->post(route('practitioner.membership.choose', 'pk_free'))->assertRedirect(route('practitioner.membership.show'));
-        $this->assertTrue($profile->fresh()->is_public);
+        $this->assertTrue($profile->is_public, 'Goes live on approval with the chosen plan');
+        Notification::assertSentTo($profile->user, PractitionerApproved::class, fn ($n) => $n->live);
         $this->get('/doctor/'.$profile->slug)->assertOk();
     }
 

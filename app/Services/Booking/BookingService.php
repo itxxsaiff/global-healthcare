@@ -58,10 +58,12 @@ class BookingService
         $plan = $profile->activeMembership?->plan;
         $direct = (bool) $plan?->direct_dealing;
         $bps = $direct ? 0 : (int) ($plan?->commission_bps ?? 0);
-        $commission = Money::percentOf((int) $profile->fee_minor, $bps);
+        // Overseas patients pay the doctor's second fee (USD for Pakistani doctors) when one is set.
+        [$fee, $currency] = $profile->feeFor($patient);
+        $commission = Money::percentOf($fee, $bps);
 
         try {
-            $booking = DB::transaction(function () use ($patient, $profile, $startUtc, $note, $patientTz, $plan, $direct, $bps, $commission) {
+            $booking = DB::transaction(function () use ($patient, $profile, $startUtc, $note, $patientTz, $plan, $direct, $bps, $commission, $fee, $currency) {
                 $booking = new Booking(['patient_note' => $note ? Str::limit($note, 1000, '') : null]);
                 $booking->forceFill([
                     'reference' => $this->newReference(),
@@ -74,11 +76,11 @@ class BookingService
                     'patient_timezone' => $patientTz,
                     'status' => BookingStatus::Requested,
                     'flow' => $direct ? BookingFlow::Direct : BookingFlow::PlatformPayment,
-                    'fee_minor' => (int) $profile->fee_minor,
-                    'currency' => $profile->fee_currency,
+                    'fee_minor' => $fee,
+                    'currency' => $currency,
                     'commission_bps' => $bps,
                     'commission_minor' => $commission,
-                    'practitioner_earning_minor' => (int) $profile->fee_minor - $commission,
+                    'practitioner_earning_minor' => $fee - $commission,
                     'respond_by' => min(now()->addHours((int) Setting::get('request_response_hours', 24)), $startUtc->subHour()),
                 ])->save();
 

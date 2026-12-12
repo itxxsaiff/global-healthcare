@@ -37,6 +37,7 @@ class DetailsRequest extends FormRequest
             'city_other' => ['nullable', 'required_if:city_id,other', 'string', 'max:80', 'regex:/^[\pL\pM .\'()-]+$/u'],
             'timezone' => ['required', 'timezone:all'],
             'fee' => ['required', 'numeric', 'min:1', 'max:1000000'],
+            'second_fee' => ['nullable', 'numeric', 'min:1', 'max:1000000'],
             'session_minutes' => ['required', Rule::in([20, 30, 45, 60])],
             'linkedin_url' => ['nullable', 'url:https', 'max:255', 'regex:~^https://([a-z]+\.)?linkedin\.com/~i'],
             'whatsapp_number' => ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9\s()-]{7,30}$/'],

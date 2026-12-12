@@ -14,6 +14,7 @@ use App\Models\PractitionerProfile;
 use App\Models\TicketMessage;
 use App\Models\User;
 use App\Services\Media\DocumentStore;
+use App\Services\Membership\MembershipService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -61,6 +62,11 @@ class AccountRemover
         AuditLog::record($by ? 'user.deleted_by_admin' : 'user.deleted_own_account', $user, [
             'email' => $user->email, 'role' => $user->role->value, 'mode' => $hasRecords ? 'anonymised' : 'deleted',
         ]);
+
+        // Stop any running plan first (and its Stripe auto-renewal) so nothing is charged again.
+        if ($user->practitionerProfile) {
+            app(MembershipService::class)->cancelAll($user->practitionerProfile);
+        }
 
         if ($hasRecords) {
             $this->anonymise($user);

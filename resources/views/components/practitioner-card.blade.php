@@ -36,7 +36,7 @@
     <div class="pc-foot">
         <div class="pc-fee">
             <span class="icon-tile text-forest"><x-icon name="video" size="sm" /></span>
-            <span><small>Video consultation</small><strong>{{ $profile->feeLabel() }}</strong> <small class="d-inline">/ {{ $profile->session_minutes }} min</small></span>
+            <span><small>Video consultation</small><strong>{{ $profile->feeLabelFor(auth()->user()) }}</strong> <small class="d-inline">/ {{ $profile->session_minutes }} min</small></span>
         </div>
         <a href="{{ route('practitioners.show', $profile) }}#book" class="btn btn-primary btn-sm">Book consultation</a>
     </div>

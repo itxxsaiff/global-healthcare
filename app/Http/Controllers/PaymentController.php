@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\PaymentStatus;
+use App\Enums\VerificationStatus;
 use App\Models\Booking;
 use App\Models\Payment;
 use App\Payments\DTOs\GatewayEvent;
@@ -54,12 +55,21 @@ class PaymentController extends Controller
         $ok = $payment->status === PaymentStatus::Paid;
         $payable = $payment->payable;
 
-        $route = $payable instanceof Booking
-            ? route('patient.bookings.show', $payable)
-            : route('practitioner.membership.show');
+        if ($payable instanceof Booking) {
+            return redirect()->route('patient.bookings.show', $payable)->with($ok ? 'success' : 'warning', $ok
+                ? 'Payment received. Your consultation is confirmed!'
+                : 'The payment was not completed. You have not been charged, and you can try again.');
+        }
 
-        return redirect($route)->with($ok ? 'success' : 'warning', $ok
-            ? ($payable instanceof Booking ? 'Payment received. Your consultation is confirmed!' : 'Payment received. Your plan is active and your profile is live.')
-            : 'The payment was not completed. You have not been charged, and you can try again.');
+        // Membership. Paid during sign-up: the plan is active but the profile waits for document checks.
+        $verified = $payable?->practitioner?->verification_status === VerificationStatus::Approved;
+        if (! $ok) {
+            return redirect()->route($verified ? 'practitioner.membership.show' : 'practitioner.dashboard')
+                ->with('warning', 'The payment was not completed. You have not been charged, and you can try again.');
+        }
+
+        return $verified
+            ? redirect()->route('practitioner.membership.show')->with('success', 'Payment received. Your plan is active and your profile is live.')
+            : redirect()->route('practitioner.dashboard')->with('success', 'Payment received. Your application has been submitted for document verification. Your profile will go live once verified.');
     }
 }

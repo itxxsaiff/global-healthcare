@@ -79,7 +79,7 @@
                     </div>
                 </div>
                 <div class="d-flex justify-content-between py-2 border-top small"><span class="text-muted">Session</span><span>{{ $profile->session_minutes }} min, online</span></div>
-                <div class="d-flex justify-content-between py-2 border-top small"><span class="text-muted">Fee</span><strong>{{ $profile->feeLabel() }}</strong></div>
+                <div class="d-flex justify-content-between py-2 border-top small"><span class="text-muted">Fee</span><strong>{{ $profile->feeLabelFor(auth()->user()) }}</strong></div>
                 <div class="border-top pt-3 small">
                     <strong class="d-block mb-2">What happens next</strong>
                     <ol class="ps-3 mb-0 text-soft d-grid gap-1">

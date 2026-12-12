@@ -24,6 +24,8 @@ Route::controller(OnboardingController::class)->prefix('profile')->name('onboard
     Route::delete('/photo', 'destroyPhoto')->name('photo.destroy');
     Route::post('/documents', 'documents')->middleware('throttle:uploads')->name('documents');
     Route::delete('/documents/{document}', 'destroyDocument')->name('documents.destroy');
+    Route::post('/plan', 'plan')->name('plan');
+    Route::put('/hours', 'hours')->name('hours');
     Route::post('/submit', 'submit')->name('submit');
 });
 

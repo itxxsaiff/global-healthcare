@@ -8,6 +8,7 @@ use App\Models\PractitionerProfile;
 use App\Services\Accounts\AccountRemover;
 use App\Services\Auth\EmailCodeService;
 use App\Services\Media\VideoService;
+use App\Services\Membership\MembershipService;
 use App\Services\Verification\ProfileChecklist;
 use App\Services\Verification\VerificationService;
 use Illuminate\Auth\Events\Verified;
@@ -26,7 +27,7 @@ class VerificationController extends Controller
 
         $profiles = PractitionerProfile::query()
             ->where('verification_status', $tab)
-            ->with(['user:id,name,email,email_verified_at,created_at', 'primarySpecialty:id,name,requires_licence', 'country:id,name', 'documents:id,practitioner_profile_id,type'])
+            ->with(['user:id,name,email,email_verified_at,created_at', 'primarySpecialty:id,name,requires_licence', 'country:id,name', 'documents:id,practitioner_profile_id,type', 'selectedPlan', 'activeMembership.plan'])
             ->orderBy($tab === 'pending' ? 'submitted_at' : 'updated_at', $tab === 'pending' ? 'asc' : 'desc')
             ->paginate(20)->withQueryString();
 
@@ -37,7 +38,7 @@ class VerificationController extends Controller
 
     public function show(PractitionerProfile $profile, ProfileChecklist $checklist): View
     {
-        $profile->load(['user', 'primarySpecialty', 'subSpecialties', 'conditions', 'languages', 'tags', 'documents', 'country', 'city', 'memberships.plan']);
+        $profile->load(['user', 'primarySpecialty', 'subSpecialties', 'conditions', 'languages', 'tags', 'documents', 'country', 'city', 'memberships.plan', 'selectedPlan', 'activeMembership.plan']);
 
         $history = AuditLog::query()
             ->where('subject_type', 'practitioner')->where('subject_id', $profile->id)
@@ -47,6 +48,7 @@ class VerificationController extends Controller
             'profile' => $profile,
             'checklist' => $checklist->for($profile),
             'history' => $history,
+            'plans' => app(MembershipService::class)->plansFor($profile),
         ]);
     }
 
@@ -81,6 +83,19 @@ class VerificationController extends Controller
             ->with('success', $mode === 'deleted'
                 ? "{$name}'s account, profile and documents have been deleted."
                 : "{$name}'s account is closed. Their booking history is kept anonymously; their profile, photo and documents are deleted.");
+    }
+
+    /** The doctor paid for a plan outside the website (bank transfer etc.): switch it on by hand. */
+    public function activatePlan(Request $request, PractitionerProfile $profile, MembershipService $memberships): RedirectResponse
+    {
+        $data = $request->validate(['plan_id' => ['required', 'integer']]);
+        $plan = $memberships->plansFor($profile)->firstWhere('id', (int) $data['plan_id']);
+        if (! $plan) {
+            return back()->with('error', 'That plan is not available for this practitioner.');
+        }
+        $memberships->activateManually($profile, $plan, $request->user());
+
+        return back()->with('success', "{$plan->name} plan is now active for this practitioner.");
     }
 
     /** Doctor can't log in: email them a link to choose a new password. */
