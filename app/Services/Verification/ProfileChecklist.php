@@ -3,6 +3,8 @@
 namespace App\Services\Verification;
 
 use App\Enums\DocumentType;
+use App\Enums\ModerationStatus;
+use App\Enums\VerificationStatus;
 use App\Models\PractitionerProfile;
 
 /**
@@ -15,10 +17,13 @@ class ProfileChecklist
     public function for(PractitionerProfile $p): array
     {
         $docs = $p->relationLoaded('documents') ? $p->documents : $p->documents()->get();
-        $hasDoc = fn (DocumentType $t) => $docs->contains(fn ($d) => $d->type === $t);
+        // A file our team sent back doesn't count; a new one is needed.
+        $hasDoc = fn (DocumentType $t) => $docs->contains(fn ($d) => $d->type === $t && $d->status !== ModerationStatus::Rejected);
 
         return [
-            'details' => ['label' => 'Professional details & fee', 'step' => 'details', 'done' => filled($p->primary_specialty_id) && filled($p->qualifications) && (filled($p->license_number) || ! $p->requiresLicence()) && filled($p->fee_minor)],
+            'details' => ['label' => 'Professional details & fee', 'step' => 'details', 'done' => filled($p->primary_specialty_id) && filled($p->qualifications) && (filled($p->license_number) || ! $p->requiresLicence()) && filled($p->fee_minor)
+                // CNIC / passport number added in Dec 2026: needed for new applications only.
+                && (filled($p->id_number) || in_array($p->verification_status, [VerificationStatus::Pending, VerificationStatus::Approved, VerificationStatus::Suspended], true))],
             'focus' => ['label' => 'Languages, sub-specialties & symptoms', 'step' => 'focus', 'done' => $p->languages()->exists() && ($p->subSpecialties()->exists() || $p->conditions()->exists())],
             'bio' => ['label' => 'Bio & headline (max 200 words)', 'step' => 'about', 'done' => filled($p->bio) && filled($p->headline)],
             'photo' => ['label' => 'Profile picture', 'step' => 'about', 'done' => filled($p->headshot_path)],

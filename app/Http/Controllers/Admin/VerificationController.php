@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ModerationStatus;
+use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\PractitionerDocument;
 use App\Models\PractitionerProfile;
 use App\Services\Accounts\AccountRemover;
 use App\Services\Auth\EmailCodeService;
@@ -27,7 +30,7 @@ class VerificationController extends Controller
 
         $profiles = PractitionerProfile::query()
             ->where('verification_status', $tab)
-            ->with(['user:id,name,email,email_verified_at,created_at', 'primarySpecialty:id,name,requires_licence', 'country:id,name', 'documents:id,practitioner_profile_id,type', 'selectedPlan', 'activeMembership.plan'])
+            ->with(['user:id,name,email,email_verified_at,created_at', 'primarySpecialty:id,name,requires_licence', 'country:id,name', 'documents:id,practitioner_profile_id,type,status', 'selectedPlan', 'activeMembership.plan'])
             ->orderBy($tab === 'pending' ? 'submitted_at' : 'updated_at', $tab === 'pending' ? 'asc' : 'desc')
             ->paginate(20)->withQueryString();
 
@@ -127,10 +130,30 @@ class VerificationController extends Controller
         return redirect()->route('admin.verifications.index')->with('success', "{$profile->user->name} is verified and has been emailed to choose a plan.");
     }
 
+    /** Mark one file as not acceptable, with the reason the practitioner will see next to it. */
+    public function rejectDocument(Request $request, PractitionerDocument $document): RedirectResponse
+    {
+        abort_unless($document->practitioner->verification_status === VerificationStatus::Pending, 403);
+        $data = $request->validate(['note' => ['required', 'string', 'min:5', 'max:500']], ['note.required' => 'Write what is wrong with this file.']);
+        $document->forceFill(['status' => ModerationStatus::Rejected, 'note' => $data['note'], 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()])->save();
+        AuditLog::record('document.rejected', $document->practitioner, ['type' => $document->type->value, 'note' => $data['note']]);
+
+        return back()->with('success', "Marked {$document->original_name} for a new upload. When you're done, press \"Not approve, send back\".");
+    }
+
+    public function undoDocument(Request $request, PractitionerDocument $document): RedirectResponse
+    {
+        abort_unless($document->practitioner->verification_status === VerificationStatus::Pending, 403);
+        $document->forceFill(['status' => ModerationStatus::Pending, 'note' => null, 'reviewed_by' => null, 'reviewed_at' => null])->save();
+
+        return back();
+    }
+
     public function reject(Request $request, PractitionerProfile $profile): RedirectResponse
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:1000']]);
-        $this->verification->reject($profile, $request->user(), $data['reason']);
+        $hasDocs = $profile->documents()->where('status', ModerationStatus::Rejected)->exists();
+        $data = $request->validate(['reason' => [$hasDocs ? 'nullable' : 'required', 'string', 'min:10', 'max:1000']]);
+        $this->verification->reject($profile, $request->user(), $data['reason'] ?? null);
 
         return redirect()->route('admin.verifications.index')->with('success', "Changes requested from {$profile->user->name}.");
     }

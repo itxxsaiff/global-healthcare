@@ -47,6 +47,7 @@ Route::controller(BookingController::class)->prefix('bookings')->name('bookings.
 Route::controller(AvailabilityController::class)->prefix('availability')->name('availability.')->group(function () {
     Route::get('/', 'edit')->name('edit');
     Route::put('/', 'update')->name('update');
+    Route::post('/pause', 'pause')->name('pause');
     Route::post('/exceptions', 'storeException')->name('exceptions.store');
     Route::delete('/exceptions/{id}', 'destroyException')->name('exceptions.destroy');
 });

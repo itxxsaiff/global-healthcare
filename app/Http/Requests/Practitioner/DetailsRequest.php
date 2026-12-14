@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Practitioner;
 
 use App\Enums\Gender;
+use App\Enums\VerificationStatus;
 use App\Models\City;
 use App\Models\PractitionerProfile;
 use App\Models\Specialty;
@@ -19,7 +20,16 @@ class DetailsRequest extends FormRequest
 
     public function rules(): array
     {
-        $countryId = $this->user()->practitionerProfile->country_id;
+        $profile = $this->user()->practitionerProfile;
+        $countryId = $profile->country_id;
+        // One account per person: the same licence or CNIC / passport number can't open a second profile.
+        $unique = fn (string $field) => function ($attr, $value, $fail) use ($field, $profile) {
+            if (PractitionerProfile::duplicateOf($field, $value, $profile->id)) {
+                $fail($field === 'id_number'
+                    ? 'This CNIC / passport number is already registered with another account. If it is yours, please log in to that account or contact support.'
+                    : 'This licence number is already registered with another account. If it is yours, please log in to that account or contact support.');
+            }
+        };
 
         return [
             'title' => ['nullable', Rule::in([...PractitionerProfile::TITLES, 'other'])],
@@ -27,7 +37,9 @@ class DetailsRequest extends FormRequest
             'gender' => ['required', Rule::in(collect(Gender::forPractitioners())->map->value)],
             'primary_specialty_id' => ['required', Rule::exists('specialties', 'id')->whereNull('parent_id')->where('is_active', true)],
             'qualifications' => ['required', 'string', 'max:300'],
-            'license_number' => [Rule::requiredIf($this->needsLicence()), 'nullable', 'string', 'max:80'],
+            'license_number' => [Rule::requiredIf($this->needsLicence()), 'nullable', 'string', 'max:80', $unique('license_number')],
+            // Required for new applications; verified doctors from before Dec 2026 can add it later.
+            'id_number' => [Rule::requiredIf(blank($profile->id_number) && in_array($profile->verification_status, [VerificationStatus::Draft, VerificationStatus::Rejected], true)), 'nullable', 'string', 'min:5', 'max:30', 'regex:/^[A-Za-z0-9 \-]+$/', $unique('id_number')],
             'licensing_body' => [Rule::requiredIf($this->needsLicence()), 'nullable', 'string', 'max:120'],
             'years_experience' => ['required', 'integer', 'min:0', 'max:60'],
             'city_id' => ['nullable', function ($attr, $value, $fail) use ($countryId) {
@@ -60,6 +72,8 @@ class DetailsRequest extends FormRequest
             'linkedin_url.regex' => 'Please paste a linkedin.com profile link.',
             'primary_specialty_id.required' => 'Please choose your main specialty.',
             'title_other.required_if' => 'Please type your title.',
+            'id_number.required' => 'Please add your CNIC or passport number. Only our verification team can see it.',
+            'id_number.regex' => 'Use letters, numbers and dashes only.',
             'license_number.required' => 'Doctors need to add their PMDC (or other) licence number.',
             'licensing_body.required' => 'Doctors need to add their licensing body, e.g. PMDC.',
             'title_other.regex' => 'Titles can only use letters, spaces and . ( ) -',

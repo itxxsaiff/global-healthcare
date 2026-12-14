@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class PractitionerProfile extends Model
@@ -36,10 +37,52 @@ class PractitionerProfile extends Model
 
     protected $fillable = [
         'slug', 'title', 'gender', 'country_id', 'city_id', 'city_other', 'timezone', 'market',
-        'primary_specialty_id', 'headline', 'qualifications', 'license_number', 'licensing_body',
+        'primary_specialty_id', 'headline', 'qualifications', 'license_number', 'licensing_body', 'id_number',
         'years_experience', 'fee_minor', 'fee_currency', 'second_fee_minor', 'second_currency', 'session_minutes', 'bio',
         'linkedin_url', 'intro_video_url', 'intro_video_path', 'intro_video_seconds', 'whatsapp_number', 'other_languages', 'other_specialties', 'other_conditions', 'headshot_path',
     ];
+
+    protected static function booted(): void
+    {
+        // Comparable forms of the licence and ID numbers, used to spot a second account.
+        static::saving(function (self $p) {
+            if ($p->isDirty('license_number')) {
+                $p->license_key = self::licenceKey($p->license_number);
+            }
+            if ($p->isDirty('id_number')) {
+                $p->id_number_hash = self::idHash($p->id_number);
+            }
+        });
+    }
+
+    /** "PMDC 12345-P" → "PMDC12345P"; empty / N/A → null (nothing to compare). */
+    public static function licenceKey(?string $number): ?string
+    {
+        $key = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $number));
+
+        return in_array($key, ['', 'NA', 'NONE', 'NIL', 'NOTAPPLICABLE'], true) || strlen($key) < 3 ? null : substr($key, 0, 80);
+    }
+
+    /** Keyed hash of a CNIC / passport number (letters and digits only), so the number itself stays encrypted. */
+    public static function idHash(?string $number): ?string
+    {
+        $key = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $number));
+
+        return $key === '' ? null : hash_hmac('sha256', $key, (string) config('app.key'));
+    }
+
+    /** Another account already uses this licence or ID number? Returns that profile. */
+    public static function duplicateOf(string $field, ?string $value, ?int $exceptId): ?self
+    {
+        [$column, $key] = $field === 'id_number' ? ['id_number_hash', self::idHash($value)] : ['license_key', self::licenceKey($value)];
+        if (! $key) {
+            return null;
+        }
+
+        return self::query()->where($column, $key)->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))->first()
+            // A deleted verified account: report it as a (blank) match so the number stays blocked.
+            ?? (DB::table('closed_identities')->where($column, $key)->exists() ? new self : null);
+    }
 
     protected function casts(): array
     {
@@ -54,6 +97,8 @@ class PractitionerProfile extends Model
             'rating_avg' => 'float',
             'clinics' => 'array',
             'payout_account' => 'encrypted',
+            'id_number' => 'encrypted',
+            'bookings_paused' => 'boolean',
         ];
     }
 

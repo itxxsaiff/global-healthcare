@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Practitioner;
 
 use App\Enums\DocumentType;
 use App\Enums\ModerationStatus;
+use App\Enums\Role;
 use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Practitioner\AboutRequest;
@@ -17,6 +18,8 @@ use App\Models\PractitionerDocument;
 use App\Models\PractitionerProfile;
 use App\Models\Specialty;
 use App\Models\Tag;
+use App\Models\User;
+use App\Notifications\PractitionerProfileChanged;
 use App\Payments\PaymentManager;
 use App\Services\Media\DocumentStore;
 use App\Services\Media\ImageService;
@@ -29,6 +32,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -84,8 +88,11 @@ class OnboardingController extends Controller
         }
 
         $otherCity = ($data['city_id'] ?? null) === 'other';
+        $before = ['Title' => $profile->title, 'Qualifications' => $profile->qualifications, 'Main specialty' => $profile->primarySpecialty?->name];
         $profile->fill([
-            ...collect($data)->except(['fee', 'second_fee', 'second_currency', 'title_other', 'city_other'])->all(),
+            ...collect($data)->except(['fee', 'second_fee', 'second_currency', 'title_other', 'city_other', 'id_number'])->all(),
+            // An empty box never wipes a saved ID number.
+            'id_number' => filled($data['id_number'] ?? null) ? Str::squish($data['id_number']) : $profile->id_number,
             'title' => ($data['title'] ?? null) === 'other' ? Str::squish($data['title_other']) : ($data['title'] ?? null),
             'city_id' => $otherCity ? null : ($data['city_id'] ?? null),
             'city_other' => $otherCity ? Str::squish($data['city_other']) : null,
@@ -97,6 +104,14 @@ class OnboardingController extends Controller
 
         if ($licenceChanged) {
             $this->verification->requireReverification($profile, 'licence number');
+        } elseif ($profile->verification_status === VerificationStatus::Approved) {
+            // Fee and timing are the practitioner's to change; bigger changes are flagged for the team.
+            $after = ['Title' => $profile->title, 'Qualifications' => $profile->qualifications, 'Main specialty' => $profile->fresh('primarySpecialty')->primarySpecialty?->name];
+            $changes = collect($before)->filter(fn ($old, $label) => (string) $old !== (string) $after[$label])->map(fn ($old, $label) => [$old, $after[$label]])->all();
+            if ($changes) {
+                AuditLog::record('practitioner.important_change', $profile, $changes);
+                Notification::send(User::query()->where('role', Role::Admin)->get(), new PractitionerProfileChanged($profile, $changes));
+            }
         }
 
         return $this->next('details', 'Professional details saved.');

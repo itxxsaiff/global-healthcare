@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\PractitionerApproved;
 use App\Notifications\PractitionerRejected;
 use App\Notifications\PractitionerSubmitted;
+use App\Services\Media\DocumentStore;
 use App\Services\Membership\MembershipService;
 use App\Services\Membership\VisibilityService;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +61,8 @@ class VerificationService
                 'rejection_reason' => null,
             ])->save();
 
+            // Files that were sent back have been replaced by now: remove them for good.
+            $profile->documents()->where('status', ModerationStatus::Rejected)->get()->each(fn ($d) => app(DocumentStore::class)->delete($d));
             $profile->documents()->update([
                 'status' => ModerationStatus::Approved,
                 'reviewed_by' => $admin->id,
@@ -81,9 +84,10 @@ class VerificationService
         $profile->user->notify(new PractitionerApproved($profile, live: $live, reverified: $reverified));
     }
 
-    public function reject(PractitionerProfile $profile, User $admin, string $reason): void
+    public function reject(PractitionerProfile $profile, User $admin, ?string $reason): void
     {
         $this->assertStatus($profile, [VerificationStatus::Pending]);
+        $reason = trim((string) $reason) ?: 'Please upload a new file for the documents marked below.';
 
         $profile->forceFill([
             'verification_status' => VerificationStatus::Rejected,

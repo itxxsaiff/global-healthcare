@@ -7,7 +7,9 @@
 @endphp
 @section('content')
 <x-dash-hero :title="auth()->user()->name">
-    @if ($profile->is_public)
+    @if ($profile->is_public && $profile->bookings_paused)
+        Your profile is live but <strong>new bookings are paused</strong>. <a href="{{ route('practitioners.show', $profile) }}" target="_blank" class="fw-semibold">View public profile <x-icon name="external" size="sm" /></a>
+    @elseif ($profile->is_public)
         Your profile is live and patients can book you. <a href="{{ route('practitioners.show', $profile) }}" target="_blank" class="fw-semibold">View public profile <x-icon name="external" size="sm" /></a>
     @else
         Your profile isn't public yet. Here's what's left before patients can find you.
@@ -17,6 +19,22 @@
         @if (Route::has('practitioner.availability.edit'))<a href="{{ route('practitioner.availability.edit') }}" class="btn btn-paper btn-sm"><x-icon name="clock" /> Manage schedule</a>@endif
     </x-slot:actions>
 </x-dash-hero>
+
+@if ($status === \App\Enums\VerificationStatus::Approved)
+    <div class="pause-card card-soft p-3 mb-4 d-flex flex-wrap align-items-center gap-3 {{ $profile->bookings_paused ? 'is-paused' : '' }}">
+        <span class="icon-tile sm {{ $profile->bookings_paused ? 'tone-amber' : 'tone-teal' }}"><i class="ri-{{ $profile->bookings_paused ? 'pause-circle' : 'calendar-check' }}-line fs-5"></i></span>
+        <div class="flex-grow-1" style="min-width: 14rem">
+            <div class="fw-semibold">{{ $profile->bookings_paused ? 'New bookings are paused' : 'Taking new bookings' }}</div>
+            <div class="small text-muted">{{ $profile->bookings_paused ? 'Patients see "Not taking new bookings right now". Your existing bookings still go ahead.' : 'On holiday or busy? Pause new bookings without deleting your account. Existing bookings are not affected.' }}</div>
+        </div>
+        <form method="POST" action="{{ route('practitioner.availability.pause') }}">
+            @csrf <input type="hidden" name="paused" value="{{ $profile->bookings_paused ? 0 : 1 }}">
+            <button class="btn {{ $profile->bookings_paused ? 'btn-primary' : 'btn-paper' }} btn-sm">
+                <i class="ri-{{ $profile->bookings_paused ? 'play' : 'pause' }}-line" aria-hidden="true"></i> {{ $profile->bookings_paused ? 'Resume bookings' : 'Pause bookings / Unavailable' }}
+            </button>
+        </form>
+    </div>
+@endif
 
 @if (! $profile->is_public)
     <div class="card-soft p-4 mb-4">
@@ -40,8 +58,13 @@
                         @break
                     @case(\App\Enums\VerificationStatus::Rejected)
                         <h2 class="h4">A few changes needed</h2>
-                        <div class="alert alert-warning small mb-3">{{ $profile->rejection_reason }}</div>
-                        @if (Route::has('practitioner.onboarding.show'))<a href="{{ route('practitioner.onboarding.show') }}" class="btn btn-primary">Update and resubmit</a>@endif
+                        @php $sentBack = $profile->documents()->where('status', \App\Enums\ModerationStatus::Rejected)->get(); @endphp
+                        <div class="alert alert-warning small mb-3">{{ $profile->rejection_reason }}
+                            @if ($sentBack->isNotEmpty())
+                                <ul class="mb-0 mt-1 ps-3">@foreach ($sentBack as $d)<li><strong>{{ $d->type->label() }}:</strong> {{ $d->note }}</li>@endforeach</ul>
+                            @endif
+                        </div>
+                        @if (Route::has('practitioner.onboarding.show'))<a href="{{ route('practitioner.onboarding.show', $sentBack->isNotEmpty() ? ['step' => 'documents'] : []) }}" class="btn btn-primary">{{ $sentBack->isNotEmpty() ? 'Upload the new files' : 'Update and resubmit' }}</a>@endif
                         @break
                     @case(\App\Enums\VerificationStatus::Approved)
                         <h2 class="h4">You're verified. One step left to go live</h2>

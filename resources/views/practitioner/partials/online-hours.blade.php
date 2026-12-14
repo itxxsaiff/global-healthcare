@@ -11,7 +11,7 @@
 @endphp
 <section id="online-hours" class="card-soft p-4 mt-4">
     <div class="d-flex gap-3 mb-3">
-        <span class="icon-tile sm tone-sage"><i class="ri-video-chat-line fs-5"></i></span>
+        <span class="icon-tile sm tone-teal"><i class="ri-video-chat-line fs-5"></i></span>
         <div>
             <h2 class="h5 mb-1">Online consultation hours</h2>
             <p class="small text-muted mb-0">The days and time you take video consultations. Patients see this on your profile and can book inside these hours ({{ str_replace('_', ' ', $profile->timezone) }} time).</p>

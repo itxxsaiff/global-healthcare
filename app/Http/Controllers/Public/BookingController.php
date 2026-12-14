@@ -15,10 +15,14 @@ use Illuminate\View\View;
 class BookingController extends Controller
 {
     /** Slot picker. Anyone can browse times; requesting needs a patient account. */
-    public function create(Request $request, string $slug, SlotService $slots): View
+    public function create(Request $request, string $slug, SlotService $slots): View|RedirectResponse
     {
         $profile = PractitionerProfile::query()->public()->where('slug', $slug)
             ->with(['user:id,name', 'primarySpecialty', 'activeMembership.plan', 'languages'])->firstOrFail();
+
+        if ($profile->bookings_paused) {
+            return redirect()->route('practitioners.show', $profile)->with('info', $profile->displayName().' is not taking new bookings right now.');
+        }
 
         $tz = $this->patientTimezone($request);
 

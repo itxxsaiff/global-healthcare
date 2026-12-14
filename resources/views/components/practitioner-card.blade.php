@@ -38,6 +38,10 @@
             <span class="icon-tile text-forest"><x-icon name="video" size="sm" /></span>
             <span><small>Video consultation</small><strong>{{ $profile->feeLabelFor(auth()->user()) }}</strong> <small class="d-inline">/ {{ $profile->session_minutes }} min</small></span>
         </div>
-        <a href="{{ route('practitioners.show', $profile) }}#book" class="btn btn-primary btn-sm">Book consultation</a>
+        @if ($profile->bookings_paused)
+            <a href="{{ route('practitioners.show', $profile) }}" class="btn btn-paper btn-sm" title="Not taking new bookings right now">Away · View profile</a>
+        @else
+            <a href="{{ route('practitioners.show', $profile) }}#book" class="btn btn-primary btn-sm">Book consultation</a>
+        @endif
     </div>
 </article>

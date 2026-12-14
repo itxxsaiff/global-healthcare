@@ -12,7 +12,11 @@
             <small class="text-muted">per {{ $profile->session_minutes }}-minute online session</small>
             @if ($otherNote)<div class="small text-muted mt-1">{{ $otherNote }}</div>@endif
         </div>
-        <span class="status tone-success">Taking patients</span>
+        @if ($profile->bookings_paused)
+            <span class="status tone-warning">Away</span>
+        @else
+            <span class="status tone-success">Taking patients</span>
+        @endif
     </div>
     @if ($profile->availabilityRules->isNotEmpty())
         <div class="small text-muted mb-3">
@@ -22,7 +26,10 @@
             @endforeach
         </div>
     @endif
-    @if (Route::has('booking.create'))
+    @if ($profile->bookings_paused)
+        <button class="btn btn-paper btn-lg w-100" disabled>Not taking new bookings right now</button>
+        <p class="small text-muted mt-2 mb-0">{{ $profile->user->firstName() }} is away for now. Please check back later or find another practitioner.</p>
+    @elseif (Route::has('booking.create'))
         <a href="{{ route('booking.create', $profile->slug) }}" class="btn btn-primary btn-lg w-100">Choose a time</a>
     @else
         <button class="btn btn-primary btn-lg w-100" disabled>Online booking opening soon</button>

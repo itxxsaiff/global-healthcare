@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\ModerationStatus;
 use App\Models\PractitionerProfile;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,13 +22,23 @@ class PractitionerRejected extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
+        $docs = $this->profile->documents()->where('status', ModerationStatus::Rejected)->get();
+        $mail = (new MailMessage)
             ->subject('A few changes are needed on your profile')
             ->greeting('Hello '.$notifiable->firstName().',')
             ->line("Thanks for applying. We couldn't verify your profile yet, for this reason:")
-            ->line('"'.$this->profile->rejection_reason.'"')
-            ->line('Please update your profile and submit it again. We review resubmissions quickly.')
-            ->action('Update my profile', route('practitioner.onboarding.show'));
+            ->line('"'.$this->profile->rejection_reason.'"');
+
+        if ($docs->isNotEmpty()) {
+            $mail->line('Please upload a new file for:');
+            foreach ($docs as $doc) {
+                $mail->line('• '.$doc->type->label().' ('.$doc->original_name.'): '.$doc->note);
+            }
+        }
+
+        return $mail
+            ->line('Please make the changes and submit your profile again. We review resubmissions quickly.')
+            ->action($docs->isNotEmpty() ? 'Upload the new files' : 'Update my profile', route('practitioner.onboarding.show', $docs->isNotEmpty() ? ['step' => 'documents'] : []));
     }
 
     public function toArray(object $notifiable): array

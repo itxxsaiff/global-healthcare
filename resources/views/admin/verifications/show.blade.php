@@ -60,6 +60,23 @@
                                             @endif
                                             <div class="small text-muted text-truncate">{{ $doc->original_name }}</div>
                                             <div class="small text-muted">{{ $doc->sizeLabel() }} · {{ $doc->created_at->format('j M Y') }}</div>
+                                            @if ($doc->status === \App\Enums\ModerationStatus::Rejected)
+                                                <div class="doc-rejected mt-2">
+                                                    <strong>New file requested:</strong> {{ $doc->note }}
+                                                    @if ($status === \App\Enums\VerificationStatus::Pending)
+                                                        <form method="POST" action="{{ route('admin.verifications.documents.undo', $doc) }}" class="d-inline">@csrf<button class="btn btn-link btn-sm p-0 align-baseline">Undo</button></form>
+                                                    @endif
+                                                </div>
+                                            @elseif ($status === \App\Enums\VerificationStatus::Pending)
+                                                <details class="doc-reject mt-2" @if ($errors->has('note') && (int) old('doc') === $doc->id) open @endif>
+                                                    <summary class="small text-danger">Ask for a new file</summary>
+                                                    <form method="POST" action="{{ route('admin.verifications.documents.reject', $doc) }}" class="mt-2">
+                                                        @csrf <input type="hidden" name="doc" value="{{ $doc->id }}">
+                                                        <textarea name="note" rows="2" maxlength="500" required minlength="5" class="form-control form-control-sm mb-2" placeholder="e.g. Blurry, please upload a clear photo of the back side."></textarea>
+                                                        <button class="btn btn-outline-danger btn-sm w-100">Mark this file</button>
+                                                    </form>
+                                                </details>
+                                            @endif
                                         </div>
                                     </div>
                                 @endforeach
@@ -74,7 +91,14 @@
         <div class="card-soft p-4 mb-4">
             <h2 class="h5 mb-3">Professional details</h2>
             <dl class="row mb-0 small">
-                <dt class="col-sm-4 text-muted">Licence number</dt><dd class="col-sm-8 font-monospace">{{ $profile->license_number ?? '—' }}</dd>
+                @php
+                    $dupLicence = $profile->license_key ? \App\Models\PractitionerProfile::query()->where('license_key', $profile->license_key)->whereKeyNot($profile->id)->with('user')->first() : null;
+                    $dupId = $profile->id_number_hash ? \App\Models\PractitionerProfile::query()->where('id_number_hash', $profile->id_number_hash)->whereKeyNot($profile->id)->with('user')->first() : null;
+                @endphp
+                <dt class="col-sm-4 text-muted">Licence number</dt><dd class="col-sm-8"><span class="font-monospace">{{ $profile->license_number ?? '—' }}</span>
+                    @if ($dupLicence)<div class="text-danger small mt-1"><i class="ri-error-warning-line"></i> Also on another account: <a href="{{ route('admin.verifications.show', $dupLicence) }}">{{ $dupLicence->user?->name }}</a> ({{ $dupLicence->verification_status->label() }})</div>@endif</dd>
+                <dt class="col-sm-4 text-muted">CNIC / passport</dt><dd class="col-sm-8"><span class="font-monospace">{{ $profile->id_number ?: '—' }}</span>
+                    @if ($dupId)<div class="text-danger small mt-1"><i class="ri-error-warning-line"></i> Same number as another account: <a href="{{ route('admin.verifications.show', $dupId) }}">{{ $dupId->user?->name }}</a> ({{ $dupId->verification_status->label() }})</div>@endif</dd>
                 <dt class="col-sm-4 text-muted">Licensing body</dt><dd class="col-sm-8">{{ $profile->licensing_body ?? '—' }}</dd>
                 <dt class="col-sm-4 text-muted">Qualifications</dt><dd class="col-sm-8">{{ $profile->qualifications ?? '—' }}</dd>
                 <dt class="col-sm-4 text-muted">Experience</dt><dd class="col-sm-8">{{ $profile->years_experience }} years</dd>
@@ -127,12 +151,20 @@
                     <button class="btn btn-primary w-100"><x-icon name="badge-check" /> Approve</button>
                     <p class="small text-muted mt-2 mb-0">{{ $profile->activeMembership || $profile->effectivePlan()?->isFree() ? 'The profile goes live straight away with the chosen plan.' : 'The plan isn\'t paid yet, so the profile goes live once it is (or once you activate it below).' }}</p>
                 </form>
+                @php $markedDocs = $profile->documents->where('status', \App\Enums\ModerationStatus::Rejected); @endphp
                 <form method="POST" action="{{ route('admin.verifications.reject', $profile) }}" class="decision-reject">
                     @csrf
                     <h3 class="h6 mb-1 text-danger"><i class="ri-close-circle-line" aria-hidden="true"></i> Not approve</h3>
-                    <p class="small text-muted mb-2">The profile goes back to the practitioner with your note. They can delete wrong documents, upload new ones and submit again.</p>
-                    <label class="form-label small" for="reason">What needs fixing?</label>
-                    <textarea id="reason" name="reason" rows="3" class="form-control @error('reason') is-invalid @enderror mb-2" placeholder="e.g. The degree and ID photos are not readable. Please upload clear scans." required minlength="10">{{ old('reason') }}</textarea>
+                    <p class="small text-muted mb-2">The profile goes back to the practitioner by email and on their screen. They upload new files and submit again.</p>
+                    @if ($markedDocs->isNotEmpty())
+                        <div class="small mb-2"><strong>{{ $markedDocs->count() }} {{ \Illuminate\Support\Str::plural('file', $markedDocs->count()) }} marked for a new upload:</strong>
+                            <ul class="mb-0 ps-3">@foreach ($markedDocs as $d)<li>{{ $d->type->label() }}: {{ $d->note }}</li>@endforeach</ul>
+                        </div>
+                    @else
+                        <p class="small text-muted mb-2">Tip: to ask for a specific file again, use "Ask for a new file" under that document above.</p>
+                    @endif
+                    <label class="form-label small" for="reason">{{ $markedDocs->isNotEmpty() ? 'Anything else? (optional)' : 'What needs fixing?' }}</label>
+                    <textarea id="reason" name="reason" rows="3" class="form-control @error('reason') is-invalid @enderror mb-2" placeholder="e.g. The degree and ID photos are not readable. Please upload clear scans." @if ($markedDocs->isEmpty()) required minlength="10" @endif>{{ old('reason') }}</textarea>
                     <x-field-error name="reason" />
                     <button class="btn btn-outline-danger w-100"><i class="ri-arrow-go-back-line"></i> Not approve, send back</button>
                 </form>

@@ -53,6 +53,7 @@
         i, svg { flex-shrink: 0; margin-top: .1rem; } }
     .status { flex-shrink: 0; }
     .btn-link { line-height: 1; font-size: 1.1rem; text-decoration: none; }
+    li.is-rejected { flex-wrap: wrap; background: #FDF3F1; outline: 1px solid rgba($danger, .25); }
 }
 
 // Quill editor, restyled to the palette
@@ -186,3 +187,7 @@
     .progress-bar { background: $forest; transition: width .25s ease; }
     &.is-done { background: #E0F3E9; border-color: rgba($forest, .25); [data-upload-label] { color: $forest; } }
 }
+
+// A document our team sent back.
+.doc-rejected { font-size: .8rem; line-height: 1.4; padding: .45rem .6rem; border-radius: .5rem; background: #FDF3F1; color: $danger; }
+.doc-reject summary { cursor: pointer; }

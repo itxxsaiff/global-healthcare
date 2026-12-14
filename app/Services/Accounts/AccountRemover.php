@@ -89,6 +89,13 @@ class AccountRemover
     {
         $profileIds = PractitionerProfile::query()->whereIn('user_id', $userIds)->pluck('id');
         $bookingIds = $this->bookingsFor($userIds)->pluck('id');
+
+        // Verified practitioners: keep the licence / ID fingerprints (not the numbers) so the
+        // same person can't simply open a fresh account. Unverified drafts leave nothing behind.
+        PractitionerProfile::query()->whereIn('id', $profileIds)->whereNotNull('verified_at')
+            ->where(fn ($q) => $q->whereNotNull('license_key')->orWhereNotNull('id_number_hash'))
+            ->get(['license_key', 'id_number_hash'])
+            ->each(fn ($p) => DB::table('closed_identities')->insert(['license_key' => $p->license_key, 'id_number_hash' => $p->id_number_hash, 'reason' => 'account deleted', 'closed_at' => now()]));
         $membershipIds = Membership::query()->whereIn('practitioner_profile_id', $profileIds)->pluck('id');
         $paymentIds = DB::table('payments')
             ->whereIn('user_id', $userIds)
@@ -131,7 +138,9 @@ class AccountRemover
         $publicFiles = array_filter([$profile?->headshot_path, $profile?->intro_video_path]);
         $privateFiles = $profile ? $profile->documents()->pluck('path')->all() : [];
 
-        DB::transaction(function () use ($user, $profile) {
+        $keys = $profile ? ['license_key' => $profile->license_key, 'id_number_hash' => $profile->id_number_hash] : [];
+
+        DB::transaction(function () use ($user, $profile, $keys) {
             if ($profile) {
                 $profile->documents()->delete();
                 $profile->forceFill([
@@ -140,8 +149,11 @@ class AccountRemover
                     'is_public' => false, 'is_featured' => false,
                     'headshot_path' => null, 'intro_video_path' => null, 'intro_video_url' => null,
                     'bio' => null, 'headline' => null, 'whatsapp_number' => null, 'linkedin_url' => null,
-                    'license_number' => null, 'clinics' => null,
+                    'license_number' => null, 'clinics' => null, 'id_number' => null, 'payout_account' => null,
                 ])->save();
+                // Keep only the fingerprints of the licence / ID numbers, so the same person can't
+                // close an account and open a fresh one to get round the free plan rules.
+                DB::table('practitioner_profiles')->where('id', $profile->id)->update($keys);
             }
             $user->patientProfile?->forceFill(['phone' => null, 'date_of_birth' => null, 'birth_year' => null])->save();
 

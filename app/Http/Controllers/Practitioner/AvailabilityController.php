@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Practitioner;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,19 @@ class AvailabilityController extends Controller
         });
 
         return back()->with('success', 'Weekly availability saved. Existing bookings are not affected.');
+    }
+
+    /** Holiday or a personal matter: stop new bookings without deleting anything. */
+    public function pause(Request $request): RedirectResponse
+    {
+        $profile = $request->user()->practitionerProfile;
+        $paused = $request->boolean('paused');
+        $profile->forceFill(['bookings_paused' => $paused])->save();
+        AuditLog::record($paused ? 'practitioner.bookings_paused' : 'practitioner.bookings_resumed', $profile);
+
+        return back()->with('success', $paused
+            ? 'New bookings are paused. Your profile stays visible and your existing bookings are not affected.'
+            : 'You are taking bookings again.');
     }
 
     public function storeException(Request $request): RedirectResponse

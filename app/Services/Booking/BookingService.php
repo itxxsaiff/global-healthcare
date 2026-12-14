@@ -42,7 +42,7 @@ class BookingService
         if (! $patient->isPatient()) {
             throw ValidationException::withMessages(['slot' => 'Only patient accounts can book consultations.']);
         }
-        if (! $profile->is_public) {
+        if (! $profile->is_public || $profile->bookings_paused) {
             throw ValidationException::withMessages(['slot' => 'This practitioner is not taking bookings right now.']);
         }
 

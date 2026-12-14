@@ -127,6 +127,12 @@
             <div class="form-hint">The name of your regulatory council or board{{ $isPkLicence ? '' : ', or N/A' }}.</div>
             <x-field-error name="licensing_body" />
         </div>
+        <div class="col-md-6">
+            <label class="form-label" for="id_number">{{ $isPkLicence ? 'CNIC or passport number' : 'National ID or passport number' }}</label>
+            <input id="id_number" name="id_number" value="{{ old('id_number', $profile->id_number) }}" maxlength="30" autocomplete="off" class="form-control @error('id_number') is-invalid @enderror" placeholder="{{ $isPkLicence ? 'e.g. 37405-1234567-1' : 'e.g. passport no. 123456789' }}">
+            <div class="form-hint"><i class="ri-lock-line" aria-hidden="true"></i> Private: only our verification team sees it. It must match the ID you upload, and each person can have one account.</div>
+            <x-field-error name="id_number" />
+        </div>
 
         <div class="col-md-4">
             <label class="form-label">Country</label>
@@ -369,7 +375,19 @@
         <div class="small"><strong>Private and secure.</strong> Documents are stored in a private folder on our server, never on the public website. Only our verification team can open them, and every view is logged.</div>
     </div>
     <x-field-error name="documents" />
-    @php $maxFiles = \App\Models\PractitionerProfile::MAX_FILES_PER_DOCUMENT; @endphp
+    @php
+        $maxFiles = \App\Models\PractitionerProfile::MAX_FILES_PER_DOCUMENT;
+        $sentBack = $profile->documents->where('status', \App\Enums\ModerationStatus::Rejected);
+        // Sent back for specific files: only those documents take a new upload.
+        $onlyTypes = $status === \App\Enums\VerificationStatus::Rejected && $sentBack->isNotEmpty() ? $sentBack->pluck('type')->unique()->all() : null;
+    @endphp
+    @if ($sentBack->isNotEmpty())
+        <div class="alert alert-danger small" role="alert">
+            <strong>Our team needs a new file for:</strong>
+            <ul class="mb-1 ps-3">@foreach ($sentBack as $d)<li><strong>{{ $d->type->label() }}</strong> ({{ $d->original_name }}): {{ $d->note }}</li>@endforeach</ul>
+            Upload the new file in the box below, remove the old one with ✕, then submit your profile again from the last step.
+        </div>
+    @endif
     <div class="row g-3">
         @foreach ($documentTypes as $type)
             @php
@@ -387,11 +405,14 @@
                     @if ($docs->isNotEmpty())
                         <ul class="doc-files list-unstyled mb-2">
                             @foreach ($docs as $doc)
-                                <li>
+                                <li @class(['is-rejected' => $doc->status === \App\Enums\ModerationStatus::Rejected])>
                                     <a href="{{ route('documents.show', $doc) }}" target="_blank" class="small doc-name"><x-icon name="file-text" size="sm" /> <span>{{ \Illuminate\Support\Str::limit($doc->original_name, 60) }} <span class="text-muted text-nowrap">({{ $doc->sizeLabel() }})</span></span></a>
                                     <x-status :status="$doc->status" />
                                     @if ($editable)
                                         <button type="submit" form="remove-doc-{{ $doc->id }}" class="btn btn-link btn-sm text-danger p-0 ms-auto" aria-label="Remove {{ $doc->original_name }}" title="Remove"><i class="ri-close-line" aria-hidden="true"></i></button>
+                                    @endif
+                                    @if ($doc->status === \App\Enums\ModerationStatus::Rejected && $doc->note)
+                                        <div class="doc-rejected w-100"><i class="ri-error-warning-line" aria-hidden="true"></i> {{ $doc->note }}</div>
                                     @endif
                                 </li>
                             @endforeach
@@ -399,7 +420,10 @@
                     @elseif ($required)
                         <p class="small text-muted mb-2">Not uploaded yet</p>
                     @endif
-                    @if ($left > 0)
+                    @if ($onlyTypes !== null && ! in_array($type, $onlyTypes, true))
+                        <p class="form-hint mb-0 text-forest"><i class="ri-check-line" aria-hidden="true"></i> No change needed here.</p>
+                    @elseif ($left > 0)
+                        @if ($onlyTypes !== null)<p class="small fw-semibold text-danger mb-1">Upload the new file here:</p>@endif
                         <input type="file" name="{{ $type->value }}[]" multiple accept="application/pdf,image/jpeg,image/png" class="form-control form-control-sm @error($type->value) is-invalid @enderror @error($type->value.'.*') is-invalid @enderror"
                                data-max-kb="{{ \App\Models\Setting::get('document_max_kb', 5120) }}" data-max-files="{{ $left }}" data-max-message="File size exceeds {{ $docMb }}MB. Please upload a compressed document to ensure fast processing">
                         <div class="invalid-feedback js-file-error"></div>
