@@ -20,6 +20,8 @@
     </x-slot:actions>
 </x-dash-hero>
 
+@include('practitioner.partials.plan-banner')
+
 @if ($status === \App\Enums\VerificationStatus::Approved)
     <div class="pause-card card-soft p-3 mb-4 d-flex flex-wrap align-items-center gap-3 {{ $profile->bookings_paused ? 'is-paused' : '' }}">
         <span class="icon-tile sm {{ $profile->bookings_paused ? 'tone-amber' : 'tone-teal' }}"><i class="ri-{{ $profile->bookings_paused ? 'pause-circle' : 'calendar-check' }}-line fs-5"></i></span>

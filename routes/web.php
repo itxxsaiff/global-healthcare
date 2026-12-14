@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\WalletController;
 use App\Http\Controllers\Auth\EmailCodeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
@@ -85,6 +86,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/{ticket:reference}/reply', 'reply')->middleware('throttle:tickets')->name('reply');
     });
     Route::get('/support/attachments/{message}', [TicketController::class, 'attachment'])->name('tickets.attachment');
+
+    Route::get('/bookings/{booking:reference}/files/{attachment}', [BookingController::class, 'attachment'])->name('bookings.attachment');
+    Route::get('/payouts/{payout}/receipt', [WalletController::class, 'receipt'])->name('payouts.receipt');
 
     Route::get('/documents/{document}', [DocumentController::class, 'show'])
         ->middleware('throttle:60,1')->name('documents.show');

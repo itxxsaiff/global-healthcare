@@ -52,6 +52,11 @@ class Booking extends Model
         return $this->belongsTo(Plan::class);
     }
 
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(BookingAttachment::class);
+    }
+
     public function history(): HasMany
     {
         return $this->hasMany(BookingStatusHistory::class)->orderBy('id');

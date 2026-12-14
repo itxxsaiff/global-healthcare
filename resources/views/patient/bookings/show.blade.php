@@ -27,6 +27,10 @@
                 <div class="col-sm-6"><div class="small text-muted">When</div><div class="fw-semibold">{{ $start->format('l j F Y') }}<br>{{ $start->format('g:i A') }} – {{ $booking->ends_at->copy()->setTimezone($tz)->format('g:i A') }}</div><div class="small text-muted">{{ str_replace('_', ' ', $tz) }}</div></div>
                 <div class="col-sm-6"><div class="small text-muted">Fee</div><div class="fw-semibold">{{ $booking->feeLabel() }}</div><div class="small text-muted">{{ $booking->flow === \App\Enums\BookingFlow::Direct ? 'Paid directly to the practitioner' : 'Paid securely through '.config('app.name') }}</div></div>
             </div>
+            @if ($booking->patient_note)
+                <div class="border-top pt-3 mt-3"><div class="small text-muted mb-1">What you told {{ $doc->user->firstName() }}</div><p class="mb-0" style="white-space: pre-line">{{ $booking->patient_note }}</p></div>
+            @endif
+            @include('partials.booking-files')
         </div>
 
         @if ($s === \App\Enums\BookingStatus::Requested)
@@ -47,8 +51,13 @@
             <div class="card-soft p-4 mb-4 bg-sage border-0">
                 <h2 class="h4 mb-2">You're all set</h2>
                 @if ($booking->meeting_details)
+                    @php preg_match('~https?://[^\s<>"]+~i', $booking->meeting_details, $joinUrl); @endphp
                     <div class="small text-muted mb-1">How to join</div>
-                    <p class="fw-semibold mb-3">{!! nl2br(e($booking->meeting_details)) !!}</p>
+                    <p class="fw-semibold mb-2" style="overflow-wrap: anywhere">{!! nl2br(e($booking->meeting_details)) !!}</p>
+                    @if (! empty($joinUrl[0]))
+                        <a href="{{ $joinUrl[0] }}" target="_blank" rel="noopener nofollow" class="btn btn-primary mb-3"><i class="ri-video-chat-line" aria-hidden="true"></i> Join session</a>
+                    @endif
+                    <p class="small text-muted mb-3">We'll remind you by email 24 hours and 30 minutes before.</p>
                 @else
                     <p class="mb-3">{{ $doc->user->firstName() }} will add joining details here before your session. We'll email you too.</p>
                 @endif

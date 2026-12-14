@@ -162,3 +162,7 @@
     strong { color: $danger; }
     a { color: $danger; font-weight: 700; }
 }
+
+// Dashboard banners: plan ending / ended, bookings paused.
+.plan-banner { border-color: #F2D9A6; background: #FFFBF1; &.is-hidden { border-color: rgba($danger, .3); background: #FDF3F1; } }
+.pause-card.is-paused { border-color: #F2D9A6; background: #FFFBF1; }

@@ -30,7 +30,7 @@
                     @switch($e->type)
                         @case(\App\Enums\LedgerType::PractitionerPayable) Your share ({{ $b ? 100 - $b->commission_bps / 100 : 80 }}%) @break
                         @case(\App\Enums\LedgerType::PayableReversal) <span class="text-danger">Refunded to patient</span> @break
-                        @case(\App\Enums\LedgerType::Payout) Payout · {{ \Illuminate\Support\Str::after($e->note, 'Payout ') }} @break
+                        @case(\App\Enums\LedgerType::Payout) Payout · {{ \Illuminate\Support\Str::after($e->note, 'Payout ') }}@if ($e->payout?->receipt_path) · <a href="{{ route('payouts.receipt', $e->payout) }}" target="_blank">Receipt</a>@endif @break
                     @endswitch
                 </td>
                 <td class="text-end small text-muted">{{ $isShare && $b ? $money($b->fee_minor, $b->currency) : '' }}</td>

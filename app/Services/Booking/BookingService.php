@@ -242,6 +242,36 @@ class BookingService
         );
     }
 
+    /**
+     * Scheduled every 5 minutes: reminders to patient and practitioner 24 hours and 30 minutes
+     * before a confirmed session. Each is sent once (reminded_day_at / reminded_soon_at).
+     */
+    public function sendReminders(): int
+    {
+        $sent = 0;
+        $send = function ($query, string $kind, string $column) use (&$sent) {
+            $query->with(['patient', 'practitioner.user'])->each(function (Booking $b) use ($kind, $column, &$sent) {
+                // Mark first, so a slow mail server never causes a double reminder.
+                $updated = Booking::query()->whereKey($b->id)->whereNull($column)->update([$column => now()]);
+                if (! $updated) {
+                    return;
+                }
+                $b->patient?->notify(new BookingUpdate($b, $kind));
+                $b->practitioner?->user?->notify(new BookingUpdate($b, $kind));
+                $sent++;
+            });
+        };
+
+        // A day ahead (skipped when the booking was made only a few hours before).
+        $send(Booking::query()->where('status', BookingStatus::Confirmed)->whereNull('reminded_day_at')
+            ->whereBetween('starts_at', [now()->addHours(3), now()->addDay()]), 'reminder_day', 'reminded_day_at');
+        // Half an hour before.
+        $send(Booking::query()->where('status', BookingStatus::Confirmed)->whereNull('reminded_soon_at')
+            ->whereBetween('starts_at', [now(), now()->addMinutes(30)]), 'reminder_soon', 'reminded_soon_at');
+
+        return $sent;
+    }
+
     public function autoComplete(): int
     {
         $count = 0;

@@ -30,7 +30,7 @@ class BookingController extends Controller
     public function show(Request $request, Booking $booking): View
     {
         $this->authorizeOwner($request, $booking);
-        $booking->load(['practitioner' => fn ($q) => $q->with(['user:id,name', 'primarySpecialty']), 'history', 'latestPayment', 'review']);
+        $booking->load(['practitioner' => fn ($q) => $q->with(['user:id,name', 'primarySpecialty']), 'history', 'latestPayment', 'review', 'attachments']);
 
         return view('patient.bookings.show', ['booking' => $booking, 'tz' => $request->user()->timezone]);
     }

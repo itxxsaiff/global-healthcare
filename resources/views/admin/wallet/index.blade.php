@@ -51,7 +51,7 @@
         </div>
     </div>
     <div class="col-xl-5">
-        <form method="POST" action="{{ route('admin.wallet.payouts.store') }}" class="card-soft p-4 h-100">
+        <form method="POST" action="{{ route('admin.wallet.payouts.store') }}" enctype="multipart/form-data" class="card-soft p-4 h-100">
             @csrf
             <h2 class="h5 mb-3">Record a payout</h2>
             <select name="practitioner_profile_id" class="form-select mb-2" required>
@@ -59,11 +59,15 @@
                 @foreach ($payees as $o)<option value="{{ $o->practitioner_profile_id }}">{{ $o->name }}</option>@endforeach
             </select>
             <div class="row g-2 mb-2">
-                <div class="col-4"><select name="currency" class="form-select"><option>PKR</option><option>USD</option></select></div>
+                <div class="col-4"><select name="currency" class="form-select"><option>PKR</option><option>USD</option>@foreach (array_keys(\App\Support\Currencies::LOCAL) as $c)@continue($c === 'PKR')<option>{{ $c }}</option>@endforeach</select></div>
                 <div class="col-8"><input type="number" step="1" min="1" name="amount" class="form-control" placeholder="Amount" required></div>
             </div>
             <input name="method" class="form-control mb-2" placeholder="Method (bank transfer, JazzCash…)" required>
             <input name="reference" class="form-control mb-2" placeholder="Transaction reference">
+            <label class="form-label small mb-1" for="receipt">Receipt / screenshot <span class="text-muted fw-normal">(optional)</span></label>
+            <input id="receipt" type="file" name="receipt" accept="application/pdf,image/*" class="form-control mb-1 @error('receipt') is-invalid @enderror">
+            <div class="form-hint mb-2">PDF or image, up to 5 MB. The practitioner can see it next to the payout.</div>
+            <x-field-error name="receipt" />
             <input type="date" name="paid_at" value="{{ now()->toDateString() }}" class="form-control mb-3" required>
             <button class="btn btn-primary w-100"><i class="ri-hand-coin-line"></i> Record payout</button>
         </form>
@@ -76,7 +80,7 @@
         <thead><tr><th>When</th><th>Practitioner</th><th>Type</th><th>Note</th><th class="text-end">Amount</th></tr></thead>
         <tbody>
         @foreach ($recent as $e)
-            <tr><td class="small text-nowrap">{{ $e->created_at->format('j M, H:i') }}</td><td><span class="fw-semibold">{{ $e->practitioner->user->name }}</span></td><td class="small">{{ $e->type->label() }}</td><td class="small text-muted">{{ $e->note }}</td><td class="text-end {{ $e->amount_minor < 0 ? 'text-danger' : '' }}">{{ $e->amountLabel() }}</td></tr>
+            <tr><td class="small text-nowrap">{{ $e->created_at->format('j M, H:i') }}</td><td><span class="fw-semibold">{{ $e->practitioner->user->name }}</span></td><td class="small">{{ $e->type->label() }}</td><td class="small text-muted">{{ $e->note }}@if ($e->payout?->receipt_path) · <a href="{{ route('payouts.receipt', $e->payout) }}" target="_blank">Receipt</a>@endif</td><td class="text-end {{ $e->amount_minor < 0 ? 'text-danger' : '' }}">{{ $e->amountLabel() }}</td></tr>
         @endforeach
         </tbody>
     </table>

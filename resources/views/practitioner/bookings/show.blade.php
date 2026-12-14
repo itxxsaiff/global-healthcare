@@ -32,8 +32,9 @@
                 </div>
             </div>
             @if ($booking->patient_note)
-                <div class="border-top pt-3 mt-3"><div class="small text-muted mb-1">Patient's note (private)</div><p class="mb-0" style="white-space: pre-line">{{ $booking->patient_note }}</p></div>
+                <div class="border-top pt-3 mt-3"><div class="small text-muted mb-1">Patient's problem / symptoms (private)</div><p class="mb-0" style="white-space: pre-line">{{ $booking->patient_note }}</p></div>
             @endif
+            @include('partials.booking-files')
         </div>
 
         @if ($s === \App\Enums\BookingStatus::Requested)
@@ -42,8 +43,9 @@
                 <p class="small text-muted">Reply by {{ $booking->respond_by?->setTimezone($tz)->format('D j M, g:i A') }}. After that the request expires automatically.</p>
                 <form method="POST" action="{{ route('practitioner.bookings.accept', $booking) }}" class="mb-3">
                     @csrf
-                    <label class="form-label small" for="meeting_details">How will you meet? <span class="text-muted fw-normal">(you can add this later)</span></label>
-                    <textarea id="meeting_details" name="meeting_details" rows="2" class="form-control mb-2" placeholder="e.g. Google Meet link, or 'I'll WhatsApp video call you on your registered number'"></textarea>
+                    <label class="form-label small" for="meeting_details">Zoom / Google Meet link <span class="text-muted fw-normal">(you can add it later)</span></label>
+                    <textarea id="meeting_details" name="meeting_details" rows="2" class="form-control mb-2" placeholder="e.g. https://meet.google.com/abc-defg-hij, or 'I'll WhatsApp video call you on your registered number'"></textarea>
+                    <div class="form-hint mb-2">The patient sees it in their dashboard and gets it by email, plus reminders 24 hours and 30 minutes before.</div>
                     <button class="btn btn-primary"><x-icon name="check" /> Accept{{ $booking->flow === \App\Enums\BookingFlow::PlatformPayment ? ' & send payment link' : ' & confirm' }}</button>
                 </form>
                 <details>
@@ -60,11 +62,15 @@
                 @if ($s === \App\Enums\BookingStatus::AwaitingPayment)
                     <div class="alert alert-warning small">Waiting for the patient to pay (due {{ $booking->payment_due_at?->setTimezone($tz)->format('D j M, g:i A') }}). You'll be notified the moment it's paid.</div>
                 @endif
-                <h2 class="h5">Joining details</h2>
+                <h2 class="h5">Zoom / Google Meet link</h2>
+                @unless ($booking->meeting_details)
+                    <div class="alert alert-warning small py-2">No joining link yet. Add it so the patient knows how to join.</div>
+                @endunless
                 <form method="POST" action="{{ route('practitioner.bookings.meeting', $booking) }}">
                     @csrf
-                    <textarea name="meeting_details" rows="2" class="form-control mb-2" placeholder="Meeting link or instructions">{{ $booking->meeting_details }}</textarea>
-                    <button class="btn btn-paper btn-sm"><i class="ri-save-3-line"></i> Save details</button>
+                    <textarea name="meeting_details" rows="2" class="form-control mb-2" placeholder="e.g. https://zoom.us/j/123456789 or https://meet.google.com/abc-defg-hij">{{ $booking->meeting_details }}</textarea>
+                    <div class="form-hint mb-2">Saved links are emailed to the patient straight away and included in the 24-hour and 30-minute reminders.</div>
+                    <button class="btn btn-primary btn-sm"><i class="ri-save-3-line"></i> Save and send to patient</button>
                 </form>
                 <hr>
                 <div class="d-flex flex-wrap gap-2">

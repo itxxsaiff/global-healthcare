@@ -22,7 +22,7 @@ class EarningsController extends Controller
             // The practitioner's own statement: their share, refunds of it and payouts (not the platform's rows).
             'entries' => $profile->ledgerEntries()
                 ->whereIn('type', [...LedgerType::practitionerShare(), LedgerType::Payout])
-                ->with('booking:id,reference,starts_at,fee_minor,commission_minor,commission_bps,currency')
+                ->with(['booking:id,reference,starts_at,fee_minor,commission_minor,commission_bps,currency', 'payout:id,receipt_path'])
                 ->latest('id')->paginate(25),
         ]);
     }

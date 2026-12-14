@@ -14,6 +14,7 @@
                 <dt class="col-sm-4 text-muted">Flow</dt><dd class="col-sm-8">{{ $booking->flow === \App\Enums\BookingFlow::Direct ? 'Direct dealing (no platform payment)' : 'Paid through platform' }}</dd>
                 <dt class="col-sm-4 text-muted">Fee / commission</dt><dd class="col-sm-8">{{ $booking->feeLabel() }} · {{ $booking->commission_bps / 100 }}% = {{ \App\Support\Money::format($booking->commission_minor, $booking->currency) }} · practitioner {{ \App\Support\Money::format($booking->practitioner_earning_minor, $booking->currency) }}</dd>
                 @if ($booking->cancellation_reason)<dt class="col-sm-4 text-muted">Reason</dt><dd class="col-sm-8">{{ $booking->cancellation_reason }}</dd>@endif
+                @if ($booking->attachments->isNotEmpty())<dt class="col-sm-4 text-muted">Patient files</dt><dd class="col-sm-8">{{ $booking->attachments->count() }} attached (only for disputes; opening one is private health data)</dd>@endif
             </dl>
         </div>
         <div class="card-soft p-4">

@@ -109,6 +109,8 @@ class AccountRemover
             ->filter()->values()->all();
         $privateFiles = PractitionerDocument::query()->whereIn('practitioner_profile_id', $profileIds)->pluck('path')
             ->merge(TicketMessage::query()->whereIn('user_id', $userIds)->pluck('attachment_path'))
+            ->merge(DB::table('booking_attachments')->whereIn('booking_id', $bookingIds)->pluck('path'))
+            ->merge(DB::table('payouts')->whereIn('practitioner_profile_id', $profileIds)->pluck('receipt_path'))
             ->filter()->values()->all();
 
         DB::transaction(function () use ($userIds, $profileIds, $bookingIds, $paymentIds) {
@@ -136,7 +138,10 @@ class AccountRemover
     {
         $profile = $user->practitionerProfile;
         $publicFiles = array_filter([$profile?->headshot_path, $profile?->intro_video_path]);
-        $privateFiles = $profile ? $profile->documents()->pluck('path')->all() : [];
+        // Documents, plus any reports a closed patient account attached to its bookings (health data).
+        $patientFiles = DB::table('booking_attachments')->whereIn('booking_id', Booking::query()->where('patient_id', $user->id)->select('id'));
+        $privateFiles = array_merge($profile ? $profile->documents()->pluck('path')->all() : [], (clone $patientFiles)->pluck('path')->all());
+        $patientFiles->delete();
 
         $keys = $profile ? ['license_key' => $profile->license_key, 'id_number_hash' => $profile->id_number_hash] : [];
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Practitioner;
 use App\Enums\BookingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Notifications\BookingUpdate;
 use App\Services\Booking\BookingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -52,7 +53,7 @@ class BookingController extends Controller
     public function show(Request $request, Booking $booking): View
     {
         $this->authorizeOwner($request, $booking);
-        $booking->load(['patient.patientProfile', 'history.actor:id,name', 'latestPayment']);
+        $booking->load(['patient.patientProfile', 'history.actor:id,name', 'latestPayment', 'attachments']);
 
         return view('practitioner.bookings.show', ['booking' => $booking, 'tz' => $request->user()->practitionerProfile->timezone]);
     }
@@ -82,9 +83,13 @@ class BookingController extends Controller
         $this->authorizeOwner($request, $booking);
         abort_unless($booking->status->holdsSlot(), 422);
         $data = $request->validate(['meeting_details' => ['required', 'string', 'max:500']]);
+        $changed = trim((string) $booking->meeting_details) !== trim($data['meeting_details']);
         $booking->update(['meeting_details' => $data['meeting_details']]);
+        if ($changed) {
+            $booking->patient->notify(new BookingUpdate($booking, 'meeting_patient'));
+        }
 
-        return back()->with('success', 'Joining details saved. The patient can see them in their dashboard.');
+        return back()->with('success', 'Joining details saved. The patient can see them in their dashboard and we emailed them the link.');
     }
 
     public function cancel(Request $request, Booking $booking): RedirectResponse

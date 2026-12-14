@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::call(fn () => app(BookingService::class)->expireUnanswered())->everyFiveMinutes()->name('bookings:expire-unanswered')->withoutOverlapping();
 Schedule::call(fn () => app(BookingService::class)->expireUnpaid())->everyFiveMinutes()->name('bookings:expire-unpaid')->withoutOverlapping();
 Schedule::call(fn () => app(BookingService::class)->autoComplete())->everyFifteenMinutes()->name('bookings:auto-complete')->withoutOverlapping();
+Schedule::call(fn () => app(BookingService::class)->sendReminders())->everyFiveMinutes()->name('bookings:reminders')->withoutOverlapping();
 
 // Memberships
 Schedule::call(fn () => app(MembershipService::class)->expireDue())->hourly()->name('memberships:expire')->withoutOverlapping();

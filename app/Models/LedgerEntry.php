@@ -24,6 +24,11 @@ class LedgerEntry extends Model
         return $this->belongsTo(PractitionerProfile::class, 'practitioner_profile_id');
     }
 
+    public function payout(): BelongsTo
+    {
+        return $this->belongsTo(Payout::class);
+    }
+
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);

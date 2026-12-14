@@ -41,7 +41,7 @@ class BookingController extends Controller
 
     public function show(Booking $booking): View
     {
-        return view('admin.bookings.show', ['booking' => $booking->load(['patient', 'practitioner.user', 'history.actor:id,name', 'payments', 'review'])]);
+        return view('admin.bookings.show', ['booking' => $booking->load(['patient', 'practitioner.user', 'history.actor:id,name', 'payments', 'review', 'attachments'])]);
     }
 
     /** Admin refunds in the gateway's merchant portal, then records it here (reverses the ledger). */

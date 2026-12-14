@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payout extends Model
 {
-    protected $fillable = ['practitioner_profile_id', 'amount_minor', 'currency', 'method', 'reference', 'note', 'paid_at', 'created_by'];
+    protected $fillable = ['practitioner_profile_id', 'amount_minor', 'currency', 'method', 'reference', 'receipt_path', 'note', 'paid_at', 'created_by'];
 
     protected function casts(): array
     {

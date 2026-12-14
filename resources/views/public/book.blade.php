@@ -18,7 +18,7 @@
             @if (empty($days))
                 <x-empty icon="calendar" title="No open slots in the next few weeks" text="{{ $profile->user->firstName() }} hasn't published availability yet, or is fully booked. Ask us on WhatsApp and we'll help you find a time." />
             @else
-            <form method="POST" action="{{ route('booking.store', $profile->slug) }}" x-data="{ day: '{{ $firstDay }}', slot: '{{ old('slot') }}' }" class="card-soft p-4">
+            <form method="POST" action="{{ route('booking.store', $profile->slug) }}" enctype="multipart/form-data" x-data="{ day: '{{ $firstDay }}', slot: '{{ old('slot') }}' }" class="card-soft p-4">
                 @csrf
                 <div class="day-strip mb-4" role="tablist" aria-label="Choose a day">
                     @foreach ($days as $date => $slots)
@@ -45,9 +45,20 @@
                 <x-field-error name="slot" />
 
                 <div class="mt-4">
-                    <label for="note" class="form-label">Anything {{ $profile->user->firstName() }} should know beforehand? <span class="text-muted fw-normal">(optional, private)</span></label>
-                    <textarea id="note" name="note" rows="3" maxlength="1000" class="form-control" placeholder="e.g. main concern, how long it's been going on, current medicines">{{ old('note') }}</textarea>
+                    <label for="note" class="form-label">Your problem or symptoms <span class="text-muted fw-normal">(optional, private)</span></label>
+                    <textarea id="note" name="note" rows="4" maxlength="1000" class="form-control @error('note') is-invalid @enderror" placeholder="e.g. What's bothering you, since when, what you've tried, current medicines and allergies">{{ old('note') }}</textarea>
                     <div class="form-hint">Only {{ $profile->user->firstName() }} can see this. Stored encrypted.</div>
+                    <x-field-error name="note" />
+                </div>
+                <div class="mt-3">
+                    <label for="reports" class="form-label">Old reports or files <span class="text-muted fw-normal">(optional, up to {{ \App\Http\Controllers\Public\BookingController::MAX_REPORTS }})</span></label>
+                    <input id="reports" type="file" name="reports[]" multiple accept="application/pdf,image/jpeg,image/png,image/webp"
+                           class="form-control @error('reports') is-invalid @enderror @error('reports.*') is-invalid @enderror"
+                           data-max-kb="5120" data-max-files="{{ \App\Http\Controllers\Public\BookingController::MAX_REPORTS }}" data-max-message="Each file can be up to 5 MB.">
+                    <div class="invalid-feedback js-file-error"></div>
+                    <div class="form-hint">Lab results, prescriptions, scans or photos. PDF or image, up to 5 MB each. Only {{ $profile->user->firstName() }} can open them.</div>
+                    <x-field-error name="reports" />
+                    @foreach ($errors->get('reports.*') as $messages)<div class="invalid-feedback d-block">{{ $messages[0] }}</div>@endforeach
                 </div>
                 @include('partials.emergency-note', ['class' => 'mt-4'])
                 <div class="form-check mt-3">

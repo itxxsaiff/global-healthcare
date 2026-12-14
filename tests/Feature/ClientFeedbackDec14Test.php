@@ -2,20 +2,27 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BookingStatus;
+use App\Enums\LedgerType;
 use App\Enums\VerificationStatus;
+use App\Models\Booking;
 use App\Models\Condition;
 use App\Models\Country;
 use App\Models\Language;
+use App\Models\LedgerEntry;
+use App\Models\Payout;
 use App\Models\Plan;
 use App\Models\PractitionerDocument;
 use App\Models\PractitionerProfile;
 use App\Models\User;
+use App\Notifications\BookingUpdate;
 use App\Notifications\PractitionerProfileChanged;
 use App\Notifications\PractitionerRejected;
 use App\Services\Accounts\AccountRemover;
 use App\Services\Booking\BookingService;
 use App\Services\Booking\SlotService;
 use App\Services\Media\DocumentStore;
+use App\Services\Membership\MembershipService;
 use App\Services\Verification\ProfileChecklist;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -279,5 +286,127 @@ class ClientFeedbackDec14Test extends TestCase
             $this->actingAs($p->user)->post(route('practitioner.availability.pause'), ['paused' => 0]);
             $this->assertFalse($p->fresh()->bookings_paused);
         }
+    }
+
+    // ── Plans, expiry & payouts ─────────────────────────────────────
+
+    public function test_contact_features_follow_the_plan_when_switching_free_and_paid(): void
+    {
+        $p = PractitionerProfile::factory()->live('pk_free')->create(['whatsapp_number' => '+92 300 7654321', 'linkedin_url' => 'https://linkedin.com/in/dr-x']);
+        $this->assertNotSame('+92 300 7654321', $p->fresh()->publicWhatsapp());
+
+        app(MembershipService::class)->activateManually($p, Plan::where('code', 'pk_pro_1m')->first(), User::factory()->admin()->create());
+        $p->refresh()->load('activeMembership.plan');
+        $this->assertSame('+92 300 7654321', $p->publicWhatsapp());
+        $this->assertTrue($p->showsLinkedin());
+
+        app(MembershipService::class)->activateFree($p, Plan::where('code', 'pk_free')->first());
+        $p->refresh()->load('activeMembership.plan');
+        $this->assertNotSame('+92 300 7654321', $p->publicWhatsapp());
+        $this->assertFalse($p->showsLinkedin());
+    }
+
+    public function test_dashboard_offers_renewal_before_and_after_a_paid_plan_ends(): void
+    {
+        $p = PractitionerProfile::factory()->live('pk_pro_1m')->create();
+        $p->activeMembership->forceFill(['ends_at' => now()->addDays(3), 'auto_renew' => false])->save();
+        $this->actingAs($p->user)->get(route('practitioner.dashboard'))->assertSee('Your Pro Monthly plan ends on')->assertSee('Renew plan');
+
+        // Ends: Pakistan falls back to Starter and stays listed, with a clear renew prompt.
+        $p->activeMembership->forceFill(['ends_at' => now()->subMinute()])->save();
+        app(MembershipService::class)->expireDue();
+        $this->actingAs($p->user)->get(route('practitioner.dashboard'))->assertSee('Your Pro Monthly plan ended on')->assertSee('Renew plan');
+
+        // Overseas: hidden until renewed.
+        $uk = PractitionerProfile::factory()->international()->live('intl_1m')->create();
+        $uk->activeMembership->forceFill(['ends_at' => now()->subDays(10), 'auto_renew' => false])->save();
+        app(MembershipService::class)->expireDue();
+        $this->assertFalse($uk->fresh()->is_public);
+        $this->actingAs($uk->user)->get(route('practitioner.dashboard'))->assertSee('Your profile is hidden');
+    }
+
+    public function test_admin_can_attach_a_receipt_to_a_payout_and_the_practitioner_can_open_it(): void
+    {
+        $p = PractitionerProfile::factory()->live()->create();
+        LedgerEntry::query()->create(['practitioner_profile_id' => $p->id, 'type' => LedgerType::PractitionerPayable, 'amount_minor' => 500000, 'currency' => 'PKR', 'note' => 'test']);
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('admin.wallet.payouts.store'), [
+            'practitioner_profile_id' => $p->id, 'currency' => 'PKR', 'amount' => 2000, 'method' => 'JazzCash', 'reference' => 'TX123',
+            'paid_at' => now()->toDateString(), 'receipt' => UploadedFile::fake()->image('jazzcash.png'),
+        ])->assertSessionHasNoErrors();
+        $payout = Payout::firstOrFail();
+        Storage::disk('local')->assertExists($payout->receipt_path);
+
+        $this->actingAs($admin)->get(route('admin.wallet.index'))->assertSee('Receipt');
+        $this->actingAs($p->user)->get(route('practitioner.earnings.index'))->assertSee('Receipt');
+        $this->actingAs($p->user)->get(route('payouts.receipt', $payout))->assertOk();
+        $this->actingAs(PractitionerProfile::factory()->create()->user)->get(route('payouts.receipt', $payout))->assertNotFound();
+    }
+
+    // ── Booking, reminders & safety ─────────────────────────────────
+
+    private function bookable(): PractitionerProfile
+    {
+        $p = PractitionerProfile::factory()->live('pk_pro_1m')->create();
+        foreach (range(0, 6) as $d) {
+            $p->availabilityRules()->create(['weekday' => $d, 'start_time' => '00:00', 'end_time' => '23:45']);
+        }
+
+        return $p->fresh();
+    }
+
+    public function test_patient_can_describe_symptoms_and_attach_reports_only_the_doctor_can_open(): void
+    {
+        $p = $this->bookable();
+        $patient = $this->patientIn('PK');
+        $slot = app(SlotService::class)->slotsUtc($p, 7)[0];
+
+        $this->actingAs($patient)->get(route('booking.create', $p->slug))->assertSee('Your problem or symptoms')->assertSee('Old reports or files');
+        $this->actingAs($patient)->post(route('booking.store', $p->slug), [
+            'slot' => $slot->toIso8601String(), 'note' => 'Itchy rash on both arms for two weeks.', 'consent' => 1,
+            'reports' => [UploadedFile::fake()->create('blood-test.pdf', 300, 'application/pdf'), UploadedFile::fake()->image('rash.jpg')],
+        ])->assertSessionHasNoErrors();
+        $booking = Booking::latest('id')->firstOrFail();
+        $this->assertCount(2, $booking->attachments);
+        $file = $booking->attachments->first();
+
+        $this->actingAs($p->user)->get(route('practitioner.bookings.show', $booking))->assertSee('Itchy rash on both arms')->assertSee('blood-test.pdf');
+        $this->actingAs($p->user)->get(route('bookings.attachment', [$booking, $file]))->assertOk();
+        $this->actingAs($patient)->get(route('bookings.attachment', [$booking, $file]))->assertOk();
+        $this->actingAs($this->patientIn('PK'))->get(route('bookings.attachment', [$booking, $file]))->assertNotFound();
+
+        $this->actingAs($patient)->post(route('booking.store', $p->slug), [
+            'slot' => app(SlotService::class)->slotsUtc($p, 7)[3]->toIso8601String(), 'consent' => 1,
+            'reports' => array_fill(0, 4, UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')),
+        ])->assertSessionHasErrors('reports');
+    }
+
+    public function test_meeting_link_reaches_the_patient_and_reminders_go_out_a_day_and_30_minutes_before(): void
+    {
+        $p = $this->bookable();
+        $patient = $this->patientIn('PK');
+        $start = now()->addHours(20)->startOfHour();
+        $booking = Booking::query()->forceCreate([
+            'reference' => 'GH-REMIND1', 'patient_id' => $patient->id, 'practitioner_profile_id' => $p->id,
+            'starts_at' => $start, 'ends_at' => $start->copy()->addMinutes(30), 'practitioner_timezone' => 'Asia/Karachi', 'patient_timezone' => 'Asia/Karachi',
+            'status' => BookingStatus::Confirmed, 'flow' => 'direct', 'fee_minor' => 300000, 'currency' => 'PKR',
+        ]);
+
+        $this->actingAs($p->user)->post(route('practitioner.bookings.meeting', $booking), ['meeting_details' => 'https://meet.google.com/abc-defg-hij'])->assertSessionHas('success');
+        Notification::assertSentTo($patient, BookingUpdate::class, fn ($n) => $n->kind === 'meeting_patient');
+        $this->actingAs($patient)->get(route('patient.bookings.show', $booking))->assertSee('Join session')->assertSee('https://meet.google.com/abc-defg-hij');
+
+        $service = app(BookingService::class);
+        $this->assertSame(1, $service->sendReminders());
+        $this->assertSame(0, $service->sendReminders(), 'Sent once only');
+        Notification::assertSentTo($patient, BookingUpdate::class, fn ($n) => $n->kind === 'reminder_day');
+        Notification::assertSentTo($p->user, BookingUpdate::class, fn ($n) => $n->kind === 'reminder_day');
+
+        $this->travelTo($start->copy()->subMinutes(20));
+        $this->assertSame(1, $service->sendReminders());
+        Notification::assertSentTo($patient, BookingUpdate::class, function ($n) use ($patient) {
+            return $n->kind === 'reminder_soon' && str_contains($n->toMail($patient)->render(), 'meet.google.com/abc-defg-hij');
+        });
     }
 }

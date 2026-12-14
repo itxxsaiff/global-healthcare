@@ -96,6 +96,14 @@ class BookingUpdate extends Notification implements ShouldQueue
                 ->line("Booking {$b->reference} ({$patient} with {$doctor}) needs a refund of ".$b->feeLabel().'.')
                 ->action('Open bookings', url('/admin')),
 
+            'meeting_patient' => $mail
+                ->subject("Joining details for your consultation with {$doctor}")
+                ->line("{$doctor} has added how to join your consultation on **{$when}**:")
+                ->line('**'.$b->meeting_details.'**')
+                ->action('Open booking', route('patient.bookings.show', $b)),
+
+            'reminder_day', 'reminder_soon' => $this->reminder($mail, $notifiable, $when, $doctor, $patient),
+
             default => $mail->subject('Booking update')->line('There is an update on booking '.$b->reference.'.'),
         };
     }
@@ -114,6 +122,9 @@ class BookingUpdate extends Notification implements ShouldQueue
             'expired_unanswered_patient' => 'Request expired (no response)',
             'payment_expired_patient' => 'Booking released (unpaid)',
             'refund_needed_admin' => 'Refund needed · '.$b->reference,
+            'meeting_patient' => 'Joining details added · '.$b->reference,
+            'reminder_day' => 'Reminder: consultation tomorrow · '.$b->reference,
+            'reminder_soon' => 'Starting in 30 minutes · '.$b->reference,
         ];
         $url = match (true) {
             $notifiable->isPatient() => route('patient.bookings.show', $b),
@@ -122,6 +133,28 @@ class BookingUpdate extends Notification implements ShouldQueue
         };
 
         return ['title' => $titles[$this->kind] ?? 'Booking update', 'url' => $url, 'icon' => 'calendar'];
+    }
+
+    /** 24 hours and 30 minutes before a confirmed session, to both sides. */
+    private function reminder(MailMessage $mail, object $notifiable, string $when, string $doctor, string $patient): MailMessage
+    {
+        $b = $this->booking;
+        $soon = $this->kind === 'reminder_soon';
+        $forPatient = $notifiable->id === $b->patient_id;
+        $with = $forPatient ? $doctor : $patient;
+
+        $mail->subject(($soon ? 'Starting in 30 minutes: ' : 'Reminder: ').'consultation with '.$with)
+            ->line(($soon ? 'Your consultation with ' : 'A reminder that your consultation with ').$with.' is on **'.$when.'**.');
+
+        if ($b->meeting_details) {
+            $mail->line('**How to join:** '.$b->meeting_details);
+        } elseif ($forPatient) {
+            $mail->line("{$doctor} will share the joining details in your dashboard. If nothing is there close to the time, reply to this email or contact support.");
+        } else {
+            $mail->line('You haven\'t added joining details yet. Please add your Zoom / Google Meet link so the patient can join.');
+        }
+
+        return $mail->action($forPatient ? 'Open booking' : ($b->meeting_details ? 'Open booking' : 'Add meeting link'), $forPatient ? route('patient.bookings.show', $b) : route('practitioner.bookings.show', $b));
     }
 
     private function when(object $notifiable): string
