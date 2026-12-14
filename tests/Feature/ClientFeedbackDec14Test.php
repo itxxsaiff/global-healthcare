@@ -7,6 +7,7 @@ use App\Models\PractitionerProfile;
 use App\Models\User;
 use App\Services\Booking\BookingService;
 use App\Services\Booking\SlotService;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -124,5 +125,28 @@ class ClientFeedbackDec14Test extends TestCase
         $this->assertSame([2500, 'USD'], $pk->feeFor($this->patientIn('GB')));
         $this->assertSame([300000, 'PKR'], $pk->feeFor($this->patientIn('PK')));
         $this->assertSame('patients outside Pakistan', $pk->secondFeeAudience());
+    }
+
+    // ── Faster document uploads ─────────────────────────────────────
+
+    public function test_documents_can_be_sent_one_by_one_in_the_background(): void
+    {
+        $p = PractitionerProfile::factory()->create();
+        $file = fn ($name) => UploadedFile::fake()->image($name, 1200, 900)->size(400);
+
+        $this->actingAs($p->user)->postJson(route('practitioner.onboarding.documents'), ['government_id' => [$file('front.jpg')]])
+            ->assertOk()->assertJson(['done' => false, 'count' => 1])
+            ->assertJsonPath('redirect', route('practitioner.onboarding.show', ['step' => 'documents']));
+        $this->actingAs($p->user)->postJson(route('practitioner.onboarding.documents'), ['degree' => [$file('degree.jpg')]])->assertOk();
+        $this->actingAs($p->user)->postJson(route('practitioner.onboarding.documents'), ['license' => [$file('licence.jpg')]])
+            ->assertOk()->assertJson(['done' => true])
+            ->assertJsonPath('redirect', route('practitioner.onboarding.show', ['step' => 'plan']));
+
+        // A bad file comes back as a readable error for that file.
+        $this->actingAs($p->user)->postJson(route('practitioner.onboarding.documents'), ['degree' => [UploadedFile::fake()->create('big.pdf', 6000, 'application/pdf')]])
+            ->assertStatus(422)->assertJsonPath('errors', fn ($e) => str_contains(json_encode($e), 'File size exceeds 5MB'));
+
+        $this->actingAs($p->user)->get(route('practitioner.onboarding.show', ['step' => 'documents']))
+            ->assertSee('data-upload-form', false)->assertSee('Uploading documents, please wait')->assertSee('photos are made smaller automatically');
     }
 }

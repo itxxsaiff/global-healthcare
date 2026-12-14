@@ -362,7 +362,7 @@
 
 {{-- ───────── Step 4: documents ───────── --}}
 @case('documents')
-<form method="POST" action="{{ route('practitioner.onboarding.documents') }}" enctype="multipart/form-data" class="card-soft p-4">
+<form method="POST" action="{{ route('practitioner.onboarding.documents') }}" enctype="multipart/form-data" class="card-soft p-4" data-upload-form>
     @csrf
     <div class="d-flex gap-3 mb-4 p-3 rounded-3 bg-sage">
         <x-icon name="lock" class="text-forest mt-1" />
@@ -405,7 +405,7 @@
                         <div class="invalid-feedback js-file-error"></div>
                         <x-field-error :name="$type->value" />
                         @foreach ($errors->get($type->value.'.*') as $messages)<div class="invalid-feedback d-block">{{ $messages[0] }}</div>@endforeach
-                        <p class="form-hint mb-0">PDF, JPG or PNG, max {{ $docMb }} MB each. {{ $docs->isEmpty() ? "You can choose up to {$maxFiles} files." : "You can add {$left} more." }}</p>
+                        <p class="form-hint mb-0">PDF, JPG or PNG, max {{ $docMb }} MB each (photos are made smaller automatically). {{ $docs->isEmpty() ? "You can choose up to {$maxFiles} files." : "You can add {$left} more." }}</p>
                     @else
                         <p class="form-hint mb-0">That's the maximum of {{ $maxFiles }} files. Remove one to add another.</p>
                     @endif
@@ -413,9 +413,17 @@
             </div>
         @endforeach
     </div>
+    <div class="upload-progress mt-4" data-upload-progress hidden>
+        <div class="d-flex justify-content-between align-items-start gap-3 small fw-semibold mb-1"><span data-upload-label>Uploading documents, please wait…</span><span class="text-nowrap" data-upload-percent>0%</span></div>
+        <div class="progress" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height: 10px">
+            <div class="progress-bar" style="width: 0%"></div>
+        </div>
+        <p class="small text-muted mt-1 mb-0">Please keep this page open until it finishes.</p>
+    </div>
+    <div class="alert alert-danger small mt-3" data-upload-errors hidden role="alert"></div>
     <div class="d-flex justify-content-between mt-4">
         <a href="{{ route('practitioner.onboarding.show', ['step' => 'about']) }}" class="btn btn-paper">Back</a>
-        <button class="btn btn-primary"><x-icon name="upload" /> Upload</button>
+        <button class="btn btn-primary" data-upload-button><x-icon name="upload" /> Upload</button>
     </div>
 </form>
 @foreach ($profile->documents as $doc)

@@ -32,6 +32,9 @@ function setFiles(input, files) {
 function multiPicker(input) {
     const maxBytes = parseInt(input.dataset.maxKb, 10) * 1024;
     const maxFiles = parseInt(input.dataset.maxFiles || '0', 10);
+    // On the documents form, photos are shrunk before upload (documents-upload.js), so a big phone photo is fine.
+    const shrinks = !!input.closest('[data-upload-form]');
+    const limitFor = (f) => (shrinks && /^image\/(jpeg|png)$/.test(f.type) ? 25 * 1024 * 1024 : maxBytes);
     let kept = [];
     let urls = [];
 
@@ -91,9 +94,9 @@ function multiPicker(input) {
 
     input.addEventListener('change', () => {
         const picked = Array.from(input.files);
-        const tooBig = picked.filter((f) => f.size > maxBytes);
+        const tooBig = picked.filter((f) => f.size > limitFor(f));
         let next = kept.slice();
-        picked.filter((f) => f.size <= maxBytes).forEach((f) => {
+        picked.filter((f) => f.size <= limitFor(f)).forEach((f) => {
             if (!next.some((k) => sameFile(k, f))) next.push(f);
         });
         let dropped = 0;

@@ -178,3 +178,11 @@
     &:hover, &:focus-visible { background: darken($danger, 8%); }
     &[hidden] { display: none; }
 }
+
+// Documents upload progress.
+.upload-progress {
+    padding: .9rem 1rem; border-radius: .9rem; background: $paper; border: 1px solid $line;
+    .progress { background: #fff; }
+    .progress-bar { background: $forest; transition: width .25s ease; }
+    &.is-done { background: #E0F3E9; border-color: rgba($forest, .25); [data-upload-label] { color: $forest; } }
+}

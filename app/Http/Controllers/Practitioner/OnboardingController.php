@@ -24,6 +24,7 @@ use App\Services\Membership\MembershipService;
 use App\Services\Verification\ProfileChecklist;
 use App\Services\Verification\VerificationService;
 use App\Support\Money;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -154,7 +155,7 @@ class OnboardingController extends Controller
         return redirect()->route('practitioner.onboarding.show', ['step' => 'about'])->with('success', 'Picture removed. Add a new one whenever you like.');
     }
 
-    public function documents(DocumentsRequest $request, DocumentStore $store): RedirectResponse
+    public function documents(DocumentsRequest $request, DocumentStore $store): RedirectResponse|JsonResponse
     {
         $profile = $this->profile($request);
 
@@ -170,11 +171,17 @@ class OnboardingController extends Controller
 
         // Stay on this step until the required ones are in, so doctors can keep adding files.
         $done = $this->checklist->for($profile->load('documents'))['documents']['done'];
-        $message = $count === 1 ? '1 file uploaded securely.' : "{$count} files uploaded securely.";
+        // Background uploads send one file per request, so their message can't count the batch.
+        $message = $request->expectsJson() ? 'Documents uploaded successfully.' : ($count === 1 ? '1 file uploaded securely.' : "{$count} files uploaded securely.");
 
-        return $done
+        $response = $done
             ? $this->next('documents', $message)
             : redirect()->route('practitioner.onboarding.show', ['step' => 'documents'])->with('success', $message);
+
+        // The upload screen sends files one by one in the background and moves on when all are in.
+        return $request->expectsJson()
+            ? response()->json(['redirect' => $response->getTargetUrl(), 'done' => $done, 'count' => $count])
+            : $response;
     }
 
     public function destroyDocument(Request $request, PractitionerDocument $document, DocumentStore $store): RedirectResponse
