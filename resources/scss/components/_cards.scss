@@ -137,7 +137,14 @@
     .stat-body { min-width: 0; }
     .stat-label { color: $ink-muted; font-size: .82rem; font-weight: 600; }
     .stat-value { font-family: $font-display; font-size: 1.65rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: $ink; }
-    .stat-note { font-size: .78rem; color: $ink-muted; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stat-label { overflow-wrap: anywhere; }
+    .stat-note { font-size: .78rem; color: $ink-muted; line-height: 1.35; }
+    // Phones: two cards side by side are narrow, so the icon sits above the numbers and text wraps.
+    @media (max-width: 575.98px) {
+        flex-direction: column; align-items: flex-start; gap: .6rem; padding: 1rem;
+        .icon-tile { width: 40px; height: 40px; border-radius: 12px; }
+        .stat-value { font-size: 1.35rem; }
+    }
 }
 
 .empty-state {
@@ -145,4 +152,13 @@
     .empty-icon { width: 60px; height: 60px; border-radius: 50%; background: $sage; color: $forest; display: inline-grid; place-items: center; margin-bottom: 1rem; box-shadow: 0 0 0 8px rgba($sage, .5); }
     h3 { font-size: 1.15rem; font-weight: 750; }
     p { color: $ink-muted; max-width: 28rem; margin-inline: auto; }
+}
+
+// "Not for emergencies" note on profile and booking pages.
+.emergency-inline {
+    display: flex; gap: .6rem; align-items: flex-start; padding: .8rem 1rem; border-radius: .9rem;
+    background: #FDF3F1; border: 1px solid rgba($danger, .18); color: $ink-soft; font-size: .85rem; line-height: 1.45;
+    i { color: $danger; font-size: 1.15rem; flex-shrink: 0; margin-top: .05rem; }
+    strong { color: $danger; }
+    a { color: $danger; font-weight: 700; }
 }

@@ -82,9 +82,13 @@ final class Business
     public static function tokens(): array
     {
         $days = function (string $key): string {
-            $n = (int) Setting::get($key);
+            $value = trim((string) Setting::get($key));
+            if (is_numeric($value) && (int) $value > 0) {
+                return (int) $value.' working '.str('day')->plural((int) $value);
+            }
 
-            return $n > 0 ? $n.' working '.str('day')->plural($n) : '<span class="tbc">[to be confirmed]</span>';
+            // Text such as "24 hours" or "3–5 working days".
+            return $value !== '' && ! is_numeric($value) ? e($value) : '<span class="tbc">[to be confirmed]</span>';
         };
         $hours = fn (string $key) => ((int) Setting::get($key)).' hours';
 

@@ -84,12 +84,14 @@ class OnboardingController extends Controller
 
         $otherCity = ($data['city_id'] ?? null) === 'other';
         $profile->fill([
-            ...collect($data)->except(['fee', 'second_fee', 'title_other', 'city_other'])->all(),
+            ...collect($data)->except(['fee', 'second_fee', 'second_currency', 'title_other', 'city_other'])->all(),
             'title' => ($data['title'] ?? null) === 'other' ? Str::squish($data['title_other']) : ($data['title'] ?? null),
             'city_id' => $otherCity ? null : ($data['city_id'] ?? null),
             'city_other' => $otherCity ? Str::squish($data['city_other']) : null,
             'fee_minor' => Money::toMinor($data['fee']),
             'second_fee_minor' => filled($data['second_fee'] ?? null) ? Money::toMinor($data['second_fee']) : null,
+            // PK doctors' second fee is always USD; overseas doctors pick their local currency.
+            'second_currency' => $profile->fee_currency === 'PKR' ? null : ($data['second_currency'] ?? null),
         ])->save();
 
         if ($licenceChanged) {

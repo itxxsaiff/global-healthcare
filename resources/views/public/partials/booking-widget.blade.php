@@ -3,12 +3,10 @@
     <div class="d-flex justify-content-between align-items-start mb-3">
         <div>
             @php
-                [, $viewerCurrency] = $profile->feeFor(auth()->user());
-                $otherFee = $profile->secondFeeLabel();
-                // Show the other price as a side note: overseas fee for a PKR doctor, or the other way round.
-                $otherNote = $otherFee && $viewerCurrency === $profile->fee_currency
-                    ? $otherFee.($profile->secondCurrency() === 'USD' ? ' for patients outside Pakistan' : ' for patients in Pakistan')
-                    : ($otherFee ? $profile->feeLabel().($profile->fee_currency === 'PKR' ? ' for patients in Pakistan' : ' for patients outside Pakistan') : null);
+                // Side note with the other price: "$25 for patients outside Pakistan" / "£60 for local clients in UK".
+                $otherNote = ! $profile->second_fee_minor ? null : ($profile->paysSecondFee(auth()->user())
+                    ? $profile->feeLabel().' for '.$profile->mainFeeAudience()
+                    : $profile->secondFeeLabel().' for '.$profile->secondFeeAudience());
             @endphp
             <div class="font-serif fs-3 fw-semibold lh-1">{{ $profile->feeLabelFor(auth()->user()) }}</div>
             <small class="text-muted">per {{ $profile->session_minutes }}-minute online session</small>

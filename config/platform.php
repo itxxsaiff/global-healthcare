@@ -58,10 +58,11 @@ return [
     'support_phone' => env('SUPPORT_PHONE'),     // empty = use the platform WhatsApp number
     'jurisdiction_city' => null,                 // e.g. "Rawalpindi"; empty = "the competent courts of Pakistan"
 
-    // Policy timelines. Left empty on purpose until the business confirms them; the
-    // public pages show "to be confirmed" until they are set in admin Settings.
-    'complaint_response_days' => null,           // acknowledge a complaint within N working days
-    'complaint_resolution_days' => null,         // resolve or give an answer within N working days
+    // Policy timelines. Only values the business has confirmed; an empty one shows
+    // "to be confirmed" on the public pages until it is set in admin Settings.
+    // Complaint times confirmed by the client on 13 Dec 2026. A number means working days.
+    'complaint_response_days' => '24 hours',     // acknowledge a complaint within…
+    'complaint_resolution_days' => '3–5 working days', // resolve or give an answer within…
     'refund_processing_days' => null,            // approved refunds sent within N working days
     'no_show_report_hours' => 48,                // already stated in the original refund policy
     'support_email' => env('SUPPORT_EMAIL', 'support@allbari.com'),

@@ -23,8 +23,8 @@ class SettingsController extends Controller
         'support_phone' => ['Customer support phone', 'Shown on the Contact page and footer. Leave empty to use the WhatsApp number.', ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9\s()-]{7,30}$/']],
         'jurisdiction_city' => ['Courts city (governing law)', 'Optional, e.g. Rawalpindi. Empty = "the competent courts of Pakistan".', ['nullable', 'string', 'max:60']],
         // Policy timelines (empty = "to be confirmed" on the public pages)
-        'complaint_response_days' => ['Complaint acknowledgement (working days)', 'Complaints Policy: we reply within this many working days.', ['nullable', 'integer', 'min:1', 'max:30']],
-        'complaint_resolution_days' => ['Complaint resolution (working days)', 'Complaints Policy: we resolve or give a final answer within this.', ['nullable', 'integer', 'min:1', 'max:60']],
+        'complaint_response_days' => ['Complaint reply time', 'Complaints Policy: "we acknowledge your complaint within …", e.g. 24 hours. A plain number means working days.', ['nullable', 'string', 'max:40']],
+        'complaint_resolution_days' => ['Complaint resolution time', 'Complaints Policy: "we give a resolution within …", e.g. 3–5 working days.', ['nullable', 'string', 'max:40']],
         'refund_processing_days' => ['Refund processing (working days)', 'Refund Policy: approved refunds are sent within this.', ['nullable', 'integer', 'min:1', 'max:60']],
         'no_show_report_hours' => ['Report a no-show within (hours)', 'Refund Policy: how long patients have to report a practitioner no-show.', ['required', 'integer', 'min:1', 'max:720']],
         'platform_whatsapp' => ['Platform WhatsApp number', 'Used for the site-wide enquiry button and Plan 1 profiles.', ['required', 'string', 'max:30']],

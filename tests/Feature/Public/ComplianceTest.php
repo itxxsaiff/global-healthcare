@@ -52,7 +52,9 @@ class ComplianceTest extends TestCase
 
     public function test_unconfirmed_timelines_are_flagged_not_invented(): void
     {
-        $this->get(route('pages.show', 'complaints'))->assertSee('[to be confirmed]');
+        // Complaint times confirmed by the client; refund time still open.
+        $this->get(route('pages.show', 'complaints'))->assertSee('within 24 hours')->assertSee('within 3–5 working days')->assertDontSee('[to be confirmed]');
+        $this->get(route('pages.show', 'refund-policy'))->assertSee('[to be confirmed]');
 
         Setting::put('complaint_response_days', 2);
         Setting::put('complaint_resolution_days', 7);
@@ -75,7 +77,7 @@ class ComplianceTest extends TestCase
 
         $this->assertSame('03001234567', Setting::get('support_phone')); // leading zero kept
         $this->assertSame(0, Setting::get('min_notice_hours'));
-        $this->assertNull(Setting::get('complaint_response_days'));
+        $this->assertSame('24 hours', Setting::get('complaint_response_days'), 'Empty falls back to the confirmed default');
         $this->get(route('contact'))->assertSee('New address, Wah Cantt')->assertSee('03001234567');
     }
 

@@ -223,3 +223,27 @@
     .btn { height: 38px; }
     @include media-breakpoint-down(sm) { .search, .search .form-control, .form-select { width: 100%; min-width: 0; } }
 }
+
+// Phones: tables become stacked cards (labels added by resources/js/modules/table-stack.js).
+@media (max-width: 767.98px) {
+    .table-card.table-responsive { overflow-x: visible; }
+    .table-clean.stack-sm {
+        thead { display: none; }
+        tbody, tr, td { display: block; width: 100%; }
+        tbody tr { padding: .75rem 1rem; border-bottom: 1px solid $line; }
+        tbody tr:last-child { border-bottom: 0; }
+        tbody tr:hover td { background: transparent; }
+        td {
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;
+            padding: .3rem 0 !important; border: 0; text-align: right; overflow-wrap: anywhere; white-space: normal !important;
+            &::before { content: attr(data-label); flex: 0 0 auto; max-width: 42%; text-align: left; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: $ink-muted; padding-top: .2rem; }
+            &:not([data-label])::before, &[data-label=""]::before { display: none; }
+            > * { min-width: 0; }
+        }
+        // The person / title cell leads the card, full width.
+        td:has(.cell-user) { justify-content: flex-start; text-align: left; padding-bottom: .5rem !important;
+            &::before { display: none; } }
+        .col-actions { width: 100%; text-align: right; justify-content: flex-end; padding-top: .5rem !important; &::before { display: none; } }
+        .empty-row td { display: block; text-align: center; }
+    }
+}

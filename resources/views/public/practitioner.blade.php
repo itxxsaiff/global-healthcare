@@ -161,6 +161,7 @@
         <aside class="col-lg-5 col-xl-4" id="book">
             <div class="profile-aside d-grid gap-3">
                 @include('public.partials.booking-widget', ['profile' => $profile])
+                @include('partials.emergency-note', ['class' => 'mt-3'])
 
                 <div class="card-soft p-4">
                     <h2 class="h6 mb-2">Have a question before booking?</h2>

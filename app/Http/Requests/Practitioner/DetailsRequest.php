@@ -6,6 +6,7 @@ use App\Enums\Gender;
 use App\Models\City;
 use App\Models\PractitionerProfile;
 use App\Models\Specialty;
+use App\Support\Currencies;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -38,6 +39,7 @@ class DetailsRequest extends FormRequest
             'timezone' => ['required', 'timezone:all'],
             'fee' => ['required', 'numeric', 'min:1', 'max:1000000'],
             'second_fee' => ['nullable', 'numeric', 'min:1', 'max:1000000'],
+            'second_currency' => ['nullable', Rule::in(array_keys(Currencies::LOCAL))],
             'session_minutes' => ['required', Rule::in([20, 30, 45, 60])],
             'linkedin_url' => ['nullable', 'url:https', 'max:255', 'regex:~^https://([a-z]+\.)?linkedin\.com/~i'],
             'whatsapp_number' => ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9\s()-]{7,30}$/'],

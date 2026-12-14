@@ -49,6 +49,7 @@
                     <textarea id="note" name="note" rows="3" maxlength="1000" class="form-control" placeholder="e.g. main concern, how long it's been going on, current medicines">{{ old('note') }}</textarea>
                     <div class="form-hint">Only {{ $profile->user->firstName() }} can see this. Stored encrypted.</div>
                 </div>
+                @include('partials.emergency-note', ['class' => 'mt-4'])
                 <div class="form-check mt-3">
                     <input class="form-check-input @error('consent') is-invalid @enderror" type="checkbox" name="consent" id="consent" value="1">
                     <label class="form-check-label small" for="consent">I understand this is a non-emergency online consultation.</label>

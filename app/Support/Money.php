@@ -21,6 +21,11 @@ final class Money
 
         return $sign.match (strtoupper($currency)) {
             'USD' => '$'.$number,
+            'GBP' => '£'.$number,
+            'EUR' => '€'.$number,
+            'CAD' => 'C$'.$number,
+            'AUD' => 'A$'.$number,
+            'NZD' => 'NZ$'.$number,
             'PKR' => $withCode ? 'Rs '.$number : $number,
             default => $withCode ? strtoupper($currency).' '.$number : $number,
         };

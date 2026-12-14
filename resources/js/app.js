@@ -10,6 +10,7 @@ import './modules/search-suggest';
 import './modules/intro-video';
 import './modules/timezone';
 import './modules/file-limit';
+import './modules/table-stack';
 import './modules/password-field';
 import './modules/otp-input';
 import './modules/pwa';

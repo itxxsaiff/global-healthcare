@@ -8,6 +8,7 @@ use App\Enums\Market;
 use App\Enums\MembershipStatus;
 use App\Enums\ModerationStatus;
 use App\Enums\VerificationStatus;
+use App\Support\Currencies;
 use App\Support\Money;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,7 +37,7 @@ class PractitionerProfile extends Model
     protected $fillable = [
         'slug', 'title', 'gender', 'country_id', 'city_id', 'city_other', 'timezone', 'market',
         'primary_specialty_id', 'headline', 'qualifications', 'license_number', 'licensing_body',
-        'years_experience', 'fee_minor', 'fee_currency', 'second_fee_minor', 'session_minutes', 'bio',
+        'years_experience', 'fee_minor', 'fee_currency', 'second_fee_minor', 'second_currency', 'session_minutes', 'bio',
         'linkedin_url', 'intro_video_url', 'intro_video_path', 'intro_video_seconds', 'whatsapp_number', 'other_languages', 'other_specialties', 'other_conditions', 'headshot_path',
     ];
 
@@ -305,12 +306,41 @@ class PractitionerProfile extends Model
         };
     }
 
+    /**
+     * Placeholders for the licence fields, by the practitioner's country.
+     *
+     * @return array{number: string, body: string, other_number: string, other_body: string}
+     */
+    public function licenceExamples(): array
+    {
+        $nonDoctorIntl = ['other_number' => 'e.g. registration or membership no., or N/A', 'other_body' => 'e.g. your national psychology / dietetics council, or N/A'];
+
+        return match (strtoupper((string) $this->country?->iso2)) {
+            'PK' => ['number' => 'e.g. PMDC 12345-P', 'body' => 'e.g. Pakistan Medical & Dental Council', 'other_number' => 'e.g. PPA-1234 or degree reg. no.', 'other_body' => 'e.g. PPA, PNDS'],
+            'CA' => ['number' => 'e.g. CPSO #123456', 'body' => 'e.g. CPSO / your provincial College of Physicians and Surgeons'] + $nonDoctorIntl,
+            'GB' => ['number' => 'e.g. GMC 1234567 or HCPC PYL12345', 'body' => 'e.g. GMC (doctors) or HCPC'] + $nonDoctorIntl,
+            'AE' => ['number' => 'e.g. DHA-P-0123456', 'body' => 'e.g. DHA, MOHAP or DOH Abu Dhabi'] + $nonDoctorIntl,
+            'AU' => ['number' => 'e.g. AHPRA MED0001234567', 'body' => 'e.g. AHPRA (Medical Board of Australia)'] + $nonDoctorIntl,
+            'US' => ['number' => 'e.g. State License # A123456', 'body' => 'e.g. Medical Board of California (your State Medical Board)'] + $nonDoctorIntl,
+            default => ['number' => 'e.g. GMC-1234567 or State License #', 'body' => 'e.g. National / State Medical or Health Council'] + $nonDoctorIntl,
+        };
+    }
+
     // ── Fees ───────────────────────────────────────────────────────
 
-    /** The optional second fee is in the other currency: USD for PKR doctors, PKR for USD doctors. */
+    /**
+     * The optional second fee. Pakistani doctors: a USD fee for patients outside Pakistan.
+     * Overseas doctors: a fee in their own currency for local clients (they choose the currency).
+     */
     public function secondCurrency(): string
     {
-        return $this->fee_currency === 'PKR' ? 'USD' : 'PKR';
+        if ($this->fee_currency === 'PKR') {
+            return 'USD';
+        }
+
+        return $this->second_currency
+            ?: (Currencies::forCountry($this->country?->iso2) !== 'USD' ? Currencies::forCountry($this->country?->iso2) : null)
+            ?: 'GBP';
     }
 
     public function secondFeeLabel(): ?string
@@ -318,28 +348,47 @@ class PractitionerProfile extends Model
         return $this->second_fee_minor ? Money::format($this->second_fee_minor, $this->secondCurrency()) : null;
     }
 
-    /** Which currency a patient pays in: patients in Pakistan pay PKR, everyone else USD. */
-    public static function currencyForPatient(?User $patient): ?string
+    /** Who pays the second fee, e.g. "patients outside Pakistan", "local clients in Canada". */
+    public function secondFeeAudience(): string
+    {
+        return match (true) {
+            $this->fee_currency === 'PKR' => 'patients outside Pakistan',
+            $this->secondCurrency() === 'PKR' => 'patients in Pakistan',
+            $this->secondCurrency() === 'EUR' && Currencies::forCountry($this->country?->iso2) !== 'EUR' => 'patients in the eurozone',
+            default => 'local clients'.($this->country ? ' in '.$this->country->name : ''),
+        };
+    }
+
+    /** Who pays the main fee when a second fee is set. */
+    public function mainFeeAudience(): string
+    {
+        return $this->fee_currency === 'PKR' ? 'patients in Pakistan' : 'patients elsewhere';
+    }
+
+    /** Does this patient pay the second fee? PK doctors: patients abroad. Overseas doctors: patients in that currency's country. */
+    public function paysSecondFee(?User $patient): bool
     {
         $iso = $patient?->patientProfile?->country?->iso2;
+        if (! $iso || ! $this->second_fee_minor) {
+            return false;
+        }
 
-        return $iso ? ($iso === 'PK' ? 'PKR' : 'USD') : null;
+        return $this->fee_currency === 'PKR'
+            ? strtoupper($iso) !== 'PK'
+            : Currencies::forCountry($iso) === $this->secondCurrency();
     }
 
     /**
-     * Fee (minor units) and currency for this patient: the second fee when the patient is in the
-     * other currency and the practitioner has set one, otherwise the normal fee.
+     * Fee (minor units) and currency for this patient: the second fee when it applies to them,
+     * otherwise the normal fee.
      *
      * @return array{0: int, 1: string}
      */
     public function feeFor(?User $patient): array
     {
-        $currency = self::currencyForPatient($patient);
-        if ($currency && $currency !== $this->fee_currency && $this->second_fee_minor) {
-            return [(int) $this->second_fee_minor, $currency];
-        }
-
-        return [(int) $this->fee_minor, (string) $this->fee_currency];
+        return $this->paysSecondFee($patient)
+            ? [(int) $this->second_fee_minor, $this->secondCurrency()]
+            : [(int) $this->fee_minor, (string) $this->fee_currency];
     }
 
     public function feeLabelFor(?User $patient): string

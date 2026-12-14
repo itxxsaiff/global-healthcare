@@ -103,21 +103,28 @@
             <x-field-error name="qualifications" />
         </div>
         <div class="col-12">
+            @php $lx = $profile->licenceExamples(); $isPkLicence = $profile->country?->iso2 === 'PK'; @endphp
             <div class="licence-note small" x-show="! licence" @if ($needsLicence) x-cloak @endif>
-                <x-icon name="info" size="sm" /> <span><strong>PMDC is only for doctors.</strong> As a psychologist, dietitian, nutritionist or therapist you can leave these two empty, or add your degree registration number or society membership (e.g. PPA, PNDS) if you have one.</span>
+                <x-icon name="info" size="sm" />
+                @if ($isPkLicence)
+                    <span><strong>PMDC is only for doctors.</strong> As a psychologist, dietitian, nutritionist or therapist you can leave these two empty, or add your degree registration number or society membership (e.g. PPA, PNDS) if you have one.</span>
+                @else
+                    <span><strong>A medical licence is only needed for doctors.</strong> As a psychologist, dietitian, nutritionist or therapist, add your active registration or membership number and the name of your council or board, or write N/A if it doesn't apply.</span>
+                @endif
             </div>
         </div>
         <div class="col-md-6">
             <label class="form-label" for="license_number">Licence / registration number <span class="text-muted fw-normal" x-show="! licence" @if ($needsLicence) x-cloak @endif>(optional)</span></label>
             <input id="license_number" name="license_number" value="{{ old('license_number', $profile->license_number) }}" class="form-control @error('license_number') is-invalid @enderror"
-                   placeholder="{{ $needsLicence ? 'e.g. PMDC 12345-P' : 'e.g. PPA-1234 or degree reg. no.' }}" :placeholder="licence ? 'e.g. PMDC 12345-P' : 'e.g. PPA-1234 or degree reg. no.'">
-            <div class="form-hint"><span x-show="licence" @unless ($needsLicence) x-cloak @endunless>Required for doctors. </span>Checked against your uploaded certificate. Not shown publicly.</div>
+                   placeholder="{{ $needsLicence ? $lx['number'] : $lx['other_number'] }}" :placeholder="licence ? @js($lx['number']) : @js($lx['other_number'])">
+            <div class="form-hint">Your <strong>active</strong> licence, registration or membership number{{ $isPkLicence ? '' : ' (write N/A if not applicable)' }}. <span x-show="licence" @unless ($needsLicence) x-cloak @endunless>Required for doctors. </span>Checked against your uploaded certificate. Not shown publicly.</div>
             <x-field-error name="license_number" />
         </div>
         <div class="col-md-6">
             <label class="form-label" for="licensing_body">Licensing body <span class="text-muted fw-normal" x-show="! licence" @if ($needsLicence) x-cloak @endif>(optional)</span></label>
             <input id="licensing_body" name="licensing_body" value="{{ old('licensing_body', $profile->licensing_body) }}" class="form-control @error('licensing_body') is-invalid @enderror"
-                   placeholder="{{ $needsLicence ? 'e.g. Pakistan Medical & Dental Council' : 'e.g. PPA, PNDS' }}" :placeholder="licence ? 'e.g. Pakistan Medical & Dental Council' : 'e.g. PPA, PNDS'">
+                   placeholder="{{ $needsLicence ? $lx['body'] : $lx['other_body'] }}" :placeholder="licence ? @js($lx['body']) : @js($lx['other_body'])">
+            <div class="form-hint">The name of your regulatory council or board{{ $isPkLicence ? '' : ', or N/A' }}.</div>
             <x-field-error name="licensing_body" />
         </div>
 
@@ -157,16 +164,30 @@
             </div>
             <x-field-error name="fee" />
         </div>
-        @php $second = $profile->secondCurrency(); @endphp
-        <div class="col-md-6">
-            <label class="form-label" for="second_fee">{{ $second === 'USD' ? 'Fee for patients outside Pakistan (USD)' : 'Fee for patients in Pakistan (PKR)' }} <span class="text-muted fw-normal">(optional)</span></label>
-            <div class="input-group">
-                <span class="input-group-text">{{ $second === 'PKR' ? 'Rs' : '$' }}</span>
-                <input id="second_fee" type="number" min="1" step="1" name="second_fee" value="{{ old('second_fee', $profile->second_fee_minor ? $profile->second_fee_minor / 100 : '') }}" class="form-control @error('second_fee') is-invalid @enderror" placeholder="{{ $second === 'USD' ? 'e.g. 30' : 'e.g. 3000' }}">
+        @php $second = $profile->secondCurrency(); $isPkFee = $profile->fee_currency === 'PKR'; @endphp
+        @if ($isPkFee)
+            <div class="col-md-6">
+                <label class="form-label" for="second_fee">Fee for patients outside Pakistan (USD) <span class="text-muted fw-normal">(optional)</span></label>
+                <div class="input-group">
+                    <span class="input-group-text">$</span>
+                    <input id="second_fee" type="number" min="1" step="1" name="second_fee" value="{{ old('second_fee', $profile->second_fee_minor ? $profile->second_fee_minor / 100 : '') }}" class="form-control @error('second_fee') is-invalid @enderror" placeholder="e.g. 30">
+                </div>
+                <div class="form-hint">Overseas patients see and pay this fee. Leave empty to use your PKR fee for everyone.</div>
+                <x-field-error name="second_fee" />
             </div>
-            <div class="form-hint">{{ $second === 'USD' ? 'Overseas patients see and pay this fee. Leave empty to use your PKR fee for everyone.' : 'Patients in Pakistan see and pay this fee. Leave empty to use your USD fee for everyone.' }}</div>
-            <x-field-error name="second_fee" />
-        </div>
+        @else
+            <div class="col-md-6" x-data="{ cur: @js(old('second_currency', $second)) }">
+                <label class="form-label" for="second_fee">Fee in your own currency for your local clients <span class="text-muted fw-normal">(optional)</span></label>
+                <div class="input-group">
+                    <select name="second_currency" class="form-select flex-grow-0 w-auto @error('second_currency') is-invalid @enderror" x-model="cur" aria-label="Currency">
+                        @foreach (\App\Support\Currencies::LOCAL as $code => $label)<option value="{{ $code }}" @selected(old('second_currency', $second) === $code)>{{ $code }}</option>@endforeach
+                    </select>
+                    <input id="second_fee" type="number" min="1" step="1" name="second_fee" value="{{ old('second_fee', $profile->second_fee_minor ? $profile->second_fee_minor / 100 : '') }}" class="form-control @error('second_fee') is-invalid @enderror" placeholder="e.g. 60">
+                </div>
+                <div class="form-hint">Patients in your country see and pay this fee in your currency; everyone else pays your USD fee. Leave empty to use USD for everyone.</div>
+                <x-field-error name="second_fee" /><x-field-error name="second_currency" />
+            </div>
+        @endif
         <div class="col-12">
             <span class="form-label d-block">Session length</span>
             <div class="segmented">

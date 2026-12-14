@@ -79,7 +79,7 @@
                 <dt class="col-sm-4 text-muted">Qualifications</dt><dd class="col-sm-8">{{ $profile->qualifications ?? '—' }}</dd>
                 <dt class="col-sm-4 text-muted">Experience</dt><dd class="col-sm-8">{{ $profile->years_experience }} years</dd>
                 <dt class="col-sm-4 text-muted">Gender</dt><dd class="col-sm-8">{{ $profile->gender?->label() }}</dd>
-                <dt class="col-sm-4 text-muted">Fee</dt><dd class="col-sm-8">{{ $profile->feeLabel() }} / {{ $profile->session_minutes }} min @if ($profile->secondFeeLabel())<span class="text-muted">· {{ $profile->secondFeeLabel() }} {{ $profile->secondCurrency() === 'USD' ? 'outside Pakistan' : 'in Pakistan' }}</span>@endif</dd>
+                <dt class="col-sm-4 text-muted">Fee</dt><dd class="col-sm-8">{{ $profile->feeLabel() }} / {{ $profile->session_minutes }} min @if ($profile->secondFeeLabel())<span class="text-muted">· {{ $profile->secondFeeLabel() }} for {{ $profile->secondFeeAudience() }}</span>@endif</dd>
                 <dt class="col-sm-4 text-muted">Sub-specialties</dt><dd class="col-sm-8">{{ $profile->subSpecialties->pluck('name')->implode(', ') ?: '—' }}</dd>
                 @if ($profile->other_specialties)<dt class="col-sm-4 text-muted">Other specialties</dt><dd class="col-sm-8">{{ $profile->other_specialties }}</dd>@endif
                 @if ($profile->other_conditions)<dt class="col-sm-4 text-muted">Other conditions</dt><dd class="col-sm-8">{{ $profile->other_conditions }}</dd>@endif

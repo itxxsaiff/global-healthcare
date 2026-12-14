@@ -14,7 +14,7 @@ enum DocumentType: string
         return match ($this) {
             self::GovernmentId => 'Government ID card / Passport',
             self::Degree => 'Educational degree',
-            self::License => 'Medical licence certificate (e.g. PMDC)',
+            self::License => 'Medical licence / registration certificate',
             self::Certificate => 'Other certificates & courses',
         };
     }
@@ -30,7 +30,7 @@ enum DocumentType: string
         return match ($this) {
             self::GovernmentId => 'Front and back if it is a card.',
             self::Degree => 'Your degrees, e.g. MBBS, MS Psychology, BS Nutrition.',
-            self::License => 'PMDC, PNC, or your registration body.',
+            self::License => 'Your national or state licensing / registration body (e.g. GMC, DHA, CPSO, PMDC).',
             self::Certificate => 'Diplomas, short courses and trainings.',
         };
     }
