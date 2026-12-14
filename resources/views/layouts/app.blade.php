@@ -24,5 +24,6 @@
     @stack('schema')
     @stack('scripts')
     @include('partials.pwa')
+@stack('modals')
 </body>
 </html>

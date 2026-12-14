@@ -12,7 +12,10 @@
 @section('content')
     <a href="{{ route('register') }}" class="small text-muted d-inline-flex align-items-center gap-1 mb-3"><x-icon name="arrow-left" size="sm" /> Back</a>
     <h1 class="h2 mb-2">Apply to list your practice</h1>
-    <p class="text-muted mb-4">Start with the basics. You'll add qualifications, fees and documents on the next screens.</p>
+    <p class="text-muted mb-2">Start with the basics. You'll add qualifications, fees and documents on the next screens.</p>
+    <p class="small mb-4"><i class="ri-play-circle-line text-forest" aria-hidden="true"></i> See how it works first:
+        <a href="{{ route('help.guide', \App\Support\Guides::PRACTITIONER_PK) }}" target="_blank">in Pakistan</a> ·
+        <a href="{{ route('help.guide', \App\Support\Guides::PRACTITIONER_INTL) }}" target="_blank">outside Pakistan</a></p>
 
     <form method="POST" action="{{ route('register.store') }}" novalidate>
         @csrf

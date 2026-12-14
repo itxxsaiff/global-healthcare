@@ -12,7 +12,8 @@
             <small class="text-muted">per {{ $profile->session_minutes }}-minute online session</small>
             @if ($otherNote)<div class="small text-muted mt-1">{{ $otherNote }}</div>@endif
         </div>
-        @if ($profile->bookings_paused)
+        <a href="{{ route('help.guide', \App\Support\Guides::BOOKING) }}" class="small d-inline-block mb-2"><i class="ri-question-line" aria-hidden="true"></i> How to book a session</a>
+    @if ($profile->bookings_paused)
             <span class="status tone-warning">Away</span>
         @else
             <span class="status tone-success">Taking patients</span>

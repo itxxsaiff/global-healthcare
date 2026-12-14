@@ -38,5 +38,6 @@
     </aside>
 </div>
 @include('partials.pwa')
+@stack('modals')
 </body>
 </html>

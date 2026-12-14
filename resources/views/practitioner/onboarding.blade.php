@@ -13,7 +13,8 @@
         <h1 class="dash-title">{{ $status === \App\Enums\VerificationStatus::Draft ? 'Set up your profile' : 'My profile' }}</h1>
         <p class="text-muted mb-0">This is what patients see once you're verified. Clear, warm and specific works best.</p>
     </div>
-    <div class="d-flex gap-2 align-items-center">
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        @include('partials.guide-modal', ['slug' => \App\Support\Guides::forPractitioner($profile), 'label' => 'How to complete your profile & upload documents', 'class' => 'btn btn-paper btn-sm guide-btn'])
         <x-status :status="$status" />
         <a href="{{ route('practitioners.show', $profile) }}" target="_blank" class="btn btn-paper btn-sm"><x-icon name="eye" /> Preview</a>
     </div>

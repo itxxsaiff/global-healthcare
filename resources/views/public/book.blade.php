@@ -12,7 +12,10 @@
 
     <div class="row g-4">
         <div class="col-lg-8">
-            <h1 class="h2 mb-1">Choose a time</h1>
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                <h1 class="h2 mb-1">Choose a time</h1>
+                @include('partials.guide-modal', ['slug' => \App\Support\Guides::BOOKING, 'class' => 'btn btn-paper btn-sm'])
+            </div>
             <p class="text-muted">Times are shown in <strong class="text-ink">{{ str_replace('_', ' ', $tz) }}</strong> time.@guest <a href="{{ route('login') }}">Log in</a> to use your saved time zone.@endguest</p>
 
             @if (empty($days))

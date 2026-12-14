@@ -50,6 +50,8 @@ Route::get('/blog', [ArticleController::class, 'index'])->name('articles.index')
 Route::get('/blog/{article:slug}', [ArticleController::class, 'show'])->name('articles.show');
 
 Route::get('/for-practitioners', [PageController::class, 'forPractitioners'])->name('for-practitioners');
+Route::get('/help', [PageController::class, 'help'])->name('help');
+Route::get('/help/{slug}', [PageController::class, 'guide'])->name('help.guide');
 Route::get('/contact', [PageController::class, 'contact'])->name('contact');
 Route::get('/legal/{page:slug}', [PageController::class, 'show'])->name('pages.show');
 

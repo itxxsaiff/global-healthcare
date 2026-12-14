@@ -14,6 +14,7 @@ use App\Models\Payout;
 use App\Models\Plan;
 use App\Models\PractitionerDocument;
 use App\Models\PractitionerProfile;
+use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\BookingUpdate;
 use App\Notifications\PractitionerProfileChanged;
@@ -408,5 +409,44 @@ class ClientFeedbackDec14Test extends TestCase
         Notification::assertSentTo($patient, BookingUpdate::class, function ($n) use ($patient) {
             return $n->kind === 'reminder_soon' && str_contains($n->toMail($patient)->render(), 'meet.google.com/abc-defg-hij');
         });
+    }
+
+    // ── How-to guides ───────────────────────────────────────────────
+
+    public function test_help_page_lists_the_three_guides_and_unknown_guides_are_404(): void
+    {
+        $this->get(route('help'))->assertOk()
+            ->assertSee('How to book a session')->assertSee('For practitioners in Pakistan')->assertSee('For practitioners outside Pakistan');
+        $this->get(route('help.guide', 'how-to-book'))->assertOk()->assertSee('Describe your problem')->assertSee('Find a doctor');
+        $this->get(route('help.guide', 'practitioners-overseas'))->assertOk()->assertSee('GMC or HCPC')->assertSee('own currency');
+        $this->get('/help/no-such-guide')->assertNotFound();
+        $this->get('/')->assertSee(route('help'), false);
+    }
+
+    public function test_practitioners_get_the_guide_for_where_they_practise(): void
+    {
+        $pk = PractitionerProfile::factory()->create();
+        $this->actingAs($pk->user)->get(route('practitioner.onboarding.show', ['step' => 'details']))
+            ->assertSee('How to complete your profile &amp; upload documents', false)
+            ->assertSee('For practitioners in Pakistan')->assertSee('JazzCash');
+
+        $uk = PractitionerProfile::factory()->international()->create();
+        $this->actingAs($uk->user)->get(route('practitioner.onboarding.show', ['step' => 'details']))
+            ->assertSee('For practitioners outside Pakistan')->assertSee('regulatory council or board');
+    }
+
+    public function test_patients_see_how_to_book_on_the_profile_and_booking_pages(): void
+    {
+        $p = PractitionerProfile::factory()->live()->create();
+        $this->get(route('practitioners.show', $p))->assertSee(route('help.guide', 'how-to-book'), false)->assertSee('How to book a session');
+        $this->get(route('booking.create', $p->slug))->assertSee('How to book a session')->assertSee('Join your session');
+    }
+
+    public function test_admin_can_add_a_youtube_video_to_a_guide(): void
+    {
+        $this->get(route('help.guide', 'how-to-book'))->assertDontSee('youtube-nocookie.com');
+        Setting::put('guide_video_booking', 'https://youtu.be/dQw4w9WgXcQ');
+        $this->get(route('help.guide', 'how-to-book'))->assertSee('youtube-nocookie.com/embed/dQw4w9WgXcQ', false);
+        $this->get(route('help'))->assertSee('7 steps · with video');
     }
 }

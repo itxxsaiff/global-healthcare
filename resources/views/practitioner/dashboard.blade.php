@@ -15,6 +15,9 @@
         Your profile isn't public yet. Here's what's left before patients can find you.
     @endif
     <x-slot:actions>
+        @unless ($profile->is_public)
+            @include('partials.guide-modal', ['slug' => \App\Support\Guides::forPractitioner($profile), 'label' => 'How to complete your profile & upload documents', 'class' => 'btn btn-paper btn-sm guide-btn'])
+        @endunless
         <x-status :status="$status" />
         @if (Route::has('practitioner.availability.edit'))<a href="{{ route('practitioner.availability.edit') }}" class="btn btn-paper btn-sm"><x-icon name="clock" /> Manage schedule</a>@endif
     </x-slot:actions>

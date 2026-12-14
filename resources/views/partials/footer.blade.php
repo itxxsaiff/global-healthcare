@@ -43,6 +43,7 @@
             <div class="col-6 col-md-3 col-lg-2">
                 <h6>Help & policies</h6>
                 <ul class="list-unstyled d-grid gap-2">
+                    <li><a href="{{ route('help') }}">Help & guides</a></li>
                     <li><a href="{{ route('contact') }}">Contact us</a></li>
                     <li><a href="{{ route('pages.show', 'terms') }}">Terms & Conditions</a></li>
                     <li><a href="{{ route('pages.show', 'privacy') }}">Privacy Policy</a></li>
